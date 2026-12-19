@@ -1,20 +1,273 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>Atlas — Personal workspace</title><style>
-:root{--bg:#0b1018;--panel:#111925;--panel2:#151f2e;--line:#263345;--text:#e4eaf3;--muted:#8e9caf;--accent:#a8a1ff;--green:#70cba9;--radius:14px}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}button,input,textarea,select{font:inherit;color:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}button{border:1px solid var(--line);border-radius:8px;background:var(--panel2);padding:8px 12px}button:hover{border-color:var(--accent)}button.primary{background:#b3abff;color:#16122e;border:0;font-weight:650}button.quiet{background:none;border-color:transparent;color:var(--muted)}button.danger{color:#ffacae}input,textarea,select{background:#0e1520;border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-width:0}textarea{resize:vertical;width:100%;line-height:1.6}h1,h2,h3,p{margin:0}h1{font-size:27px;letter-spacing:-.9px;font-weight:650}h2{font-size:18px;letter-spacing:-.3px}h3{font-size:14px}a{color:var(--accent)}.muted{color:var(--muted)}.tiny{font-size:12px}.eyebrow{font-size:10px;text-transform:uppercase;letter-spacing:1.8px;font-weight:700;color:var(--muted)}.shell{display:grid;grid-template-columns:210px minmax(0,1fr);height:100vh;min-height:520px}.sidebar{background:#101722;border-right:1px solid var(--line);padding:23px 15px;display:flex;flex-direction:column;gap:23px;overflow:auto}.brand{display:flex;gap:12px;align-items:center;padding:0 8px}.brandmark{width:36px;height:36px;border:1px solid #6a63b8;border-radius:11px;display:grid;place-items:center;color:var(--accent);font-size:25px;background:#231f3c}.brand strong{font-size:20px;letter-spacing:-.5px}.nav{display:grid;gap:5px}.nav button{background:transparent;border:1px solid transparent;text-align:left;color:var(--muted);display:flex;align-items:center;gap:12px;padding:10px 12px}.nav button.active{background:#25243c;color:#dfd9ff;border-color:#454068}.nav button:hover{color:var(--text)}.navicon{width:20px;text-align:center;font-size:17px}.sidebar-foot{margin-top:auto;display:grid;gap:10px;padding:8px}.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--green);margin-right:7px}.main{min-width:0;display:flex;flex-direction:column;overflow:hidden}.topbar{display:flex;align-items:center;justify-content:space-between;padding:20px 26px;border-bottom:1px solid var(--line);gap:12px;background:#0e1520}.topactions{display:flex;gap:9px;align-items:center}.search{width:210px}.content{padding:22px 26px;flex:1;min-height:0;overflow:auto}.pagehead{display:flex;justify-content:space-between;gap:16px;align-items:center;margin-bottom:18px}.pagehead p{color:var(--muted);margin-top:4px}.maplayout{display:grid;grid-template-columns:minmax(0,1fr) 292px;gap:14px;min-height:450px;height:calc(100vh - 180px)}.mapbox{border:1px solid var(--line);border-radius:var(--radius);position:relative;overflow:hidden;background:radial-gradient(ellipse at center,#192133 0%,#0b111b 72%);min-height:420px}.mapbox svg{width:100%;height:100%;display:block;touch-action:none;user-select:none}.maplabel{position:absolute;left:16px;top:14px;pointer-events:none}.maptools{position:absolute;right:12px;bottom:12px;display:flex;gap:5px}.maptools button{padding:5px 10px;font-size:16px;background:#111a28e8}.legend{position:absolute;bottom:15px;left:16px;font-size:11px;color:var(--muted);pointer-events:none;max-width:60%}.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:17px;min-width:0}.inspector{overflow:auto;display:flex;flex-direction:column;gap:16px}.divider{height:1px;background:var(--line)}.chip{display:inline-flex;align-items:center;border:1px solid var(--line);padding:3px 8px;border-radius:20px;color:var(--muted);font-size:11px;white-space:nowrap}.chip.active,.chip.completed{color:#83dbb9;border-color:#315d50}.chip.paused,.chip.abandoned{color:#d9b590;border-color:#5b4937}.chip.exploring,.chip.researching{color:#b9b3ff;border-color:#4c4677}.chip.improving{color:#94caef;border-color:#365572}.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.between{justify-content:space-between}.stack{display:grid;gap:12px}.listrow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 0;border-bottom:1px solid var(--line)}.listrow:last-child{border:0}.listrow button{flex-shrink:0}.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}.itemcard{display:grid;gap:12px;align-content:start;cursor:pointer}.itemcard:hover{border-color:#615c97}.itemcard p{color:var(--muted);font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}.itemcard .description{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}.filters button.selected{border-color:var(--accent);color:var(--accent)}.empty{padding:38px 20px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:12px}.timeline{display:grid;gap:12px}.event{display:grid;grid-template-columns:100px 1fr;gap:20px;align-items:start}.event time{font-size:12px;color:var(--muted);padding-top:14px}.event .panel{display:grid;gap:7px}.notegrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}.notegrid .panel{display:grid;gap:12px;cursor:pointer}.notegrid p{white-space:pre-wrap;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.field{display:grid;gap:6px}.field label{font-size:12px;color:var(--muted)}.field.full{grid-column:1/-1}.modal{position:fixed;inset:0;background:#02050bb8;display:grid;place-items:center;z-index:20;padding:18px;backdrop-filter:blur(4px)}.modal[hidden]{display:none}.dialog{width:min(600px,100%);max-height:90vh;overflow:auto;background:#131c2a;border:1px solid #35445a;border-radius:16px;padding:23px;box-shadow:0 20px 90px #0008}.dialog h2{margin-bottom:16px}.dialog .actions{display:flex;justify-content:space-between;gap:8px;margin-top:18px}.toast{position:fixed;bottom:20px;right:20px;z-index:30;max-width:420px;background:#202b3c;border:1px solid #536580;border-radius:10px;padding:12px 16px;box-shadow:0 8px 30px #0005}.toast[hidden]{display:none}.syncgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.syncgrid .panel{display:grid;gap:12px;align-content:start}.statusline{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted);font-size:12px}.node{cursor:pointer;outline:none}.node:focus-visible .node-core{stroke:#fff;stroke-width:3}.node:hover .node-core{stroke:#fff;stroke-width:2}.node text{pointer-events:none}.region-title{font-size:13px;letter-spacing:1.2px;font-weight:600}.direction-text{white-space:pre-wrap;overflow-wrap:anywhere}.smallheading{font-size:12px;color:var(--muted);font-weight:600}.linkslist{display:grid;gap:6px}.linkslist button{text-align:left;background:#141e2c}.no-wrap{white-space:nowrap}@media(max-width:1050px){.shell{grid-template-columns:170px minmax(0,1fr)}.maplayout{grid-template-columns:minmax(0,1fr) 250px}.content{padding:17px}.topbar{padding:15px 17px}.search{width:150px}.sidebar{padding:18px 10px}}@media(max-width:780px){.shell{height:auto;min-height:100vh;grid-template-columns:1fr}.sidebar{position:sticky;top:0;z-index:10;display:block;padding:8px;overflow:visible}.brand,.sidebar-foot{display:none}.nav{display:flex;overflow:auto;gap:4px}.nav button{white-space:nowrap;padding:8px}.navicon{display:none}.main{overflow:visible}.content{overflow:visible}.maplayout{height:auto;grid-template-columns:1fr}.mapbox{height:490px}.topbar{flex-wrap:wrap}.search{width:140px}.syncgrid{grid-template-columns:1fr}.event{grid-template-columns:1fr;gap:4px}.event time{padding:0}.formgrid{grid-template-columns:1fr}.field.full{grid-column:auto}.legend{max-width:55%}}
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>Atlas</title><style>
+/* Atlas 0.6 design system. Light and dark share one set of names. */
+:root{
+  color-scheme:light;
+  --bg:#F4F4F1;--surface:#FFFFFF;--surface-2:#EEEEE9;--line:#E2E2DC;--line-strong:#CFCFC8;
+  --ink:#1B1D20;--muted:#5F656C;--faint:#8A8F96;
+  --accent:#8A5A12;--accent-ink:#FFFFFF;--focus:#3D6FB8;--danger:#A33A2B;
+  --s-active:#3F9A6B;--s-improving:#B27A1F;--s-researching:#6E62C4;--s-exploring:#3F8A55;--s-paused:#8A8F96;--s-idea:#8A8F96;--s-completed:#3D6FB8;--s-abandoned:#A0A4A8;
+  --late-bg:#FBEBD5;--late-ink:#7A4A0C;
+  --paper-yellow:#F7EEC6;--paper-pink:#F5E1DC;--paper-blue:#DFE9F3;--paper-green:#E3ECD8;--paper-cream:#F1EBDF;--paper-ink:#2B2A25;
+  --n-project:#3D6FB8;--n-idea:#8A6FB8;--n-interest:#3F8A55;--n-note:#857A66;--edge:#C6C9C4;
+  --shadow:0 1px 0 rgba(0,0,0,.03),0 6px 18px rgba(0,0,0,.05);
+  --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --serif:ui-serif,"New York",Charter,Georgia,"Times New Roman",serif;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --r:14px;--r-sm:9px;
+}
+:root[data-theme=dark]{
+  color-scheme:dark;
+  --bg:#0C0E11;--surface:#14171B;--surface-2:#1C2025;--line:#262A30;--line-strong:#363B43;
+  --ink:#E8EAED;--muted:#9AA3AE;--faint:#757E89;
+  --accent:#E2B36C;--accent-ink:#1A1408;--focus:#8FB4EA;--danger:#F08C7C;
+  --s-active:#6CC79A;--s-improving:#E0B062;--s-researching:#A99DF0;--s-exploring:#8CCB98;--s-paused:#8F98A3;--s-idea:#8F98A3;--s-completed:#8FB4EA;--s-abandoned:#6E7680;
+  --late-bg:#3A2A18;--late-ink:#EFC287;
+  --paper-yellow:#3A3524;--paper-pink:#3B2A2A;--paper-blue:#26303A;--paper-green:#2B3527;--paper-cream:#34302A;--paper-ink:#EDE8DA;
+  --n-project:#8FB4EA;--n-idea:#BFA8EA;--n-interest:#9CCBA6;--n-note:#C9C2B4;--edge:#3A424C;
+  --shadow:0 1px 0 rgba(0,0,0,.2),0 8px 22px rgba(0,0,0,.25);
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:14px/1.55 var(--sans);-webkit-font-smoothing:antialiased;min-height:100vh}
+body.has-wallpaper{background-size:cover;background-position:center;background-attachment:fixed}
+a{color:inherit}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-sm);padding:7px 12px;min-height:34px}
+button:hover{border-color:var(--line-strong)}
+button.primary{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:500}
+button.quiet{background:transparent;border-color:transparent;color:var(--muted);padding:4px 8px;min-height:28px}
+button.quiet:hover{color:var(--ink);background:var(--surface-2)}
+button.danger{color:var(--danger)}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+input,select,textarea{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-sm);padding:8px 11px;min-width:0}
+textarea{resize:vertical;line-height:1.55}
+input::placeholder,textarea::placeholder{color:var(--faint)}
+h1,h2,h3{margin:0;font-weight:600}
+.serif{font-family:var(--serif);font-weight:400}
+.muted{color:var(--muted)}.tiny{font-size:12px}.faint{color:var(--faint)}
+.kicker,.eyebrow,.smallheading{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:500}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.between{justify-content:space-between}
+.stack{display:flex;flex-direction:column;gap:10px}
+.divider{height:1px;background:var(--line);margin:6px 0}
+.empty{padding:28px;border:1px dashed var(--line-strong);border-radius:var(--r);color:var(--muted);text-align:center}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--s-active);flex:none}
 
-:root{--bg:#181917;--panel:#1d1f1b;--panel2:#252722;--line:#343630;--text:#e8e8df;--muted:#a0a398;--accent:#c4cbb0;--green:#a2b68a;--radius:6px}body{font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}button,input,textarea,select{border-radius:5px}button.primary{background:#d3d8c0;color:#20241a;font-weight:600}button:hover{border-color:#777e6c}input,textarea,select{background:#181a17}.sidebar{background:#20211e;padding:22px 12px;gap:25px}.brandmark{background:none;border:0;color:#cbd2b6;font-size:26px;width:28px}.brand strong{font-size:19px;font-weight:600}.brand .tiny{display:none}.nav{gap:2px}.nav button{padding:8px 10px;border-radius:4px}.nav button.active{background:#33372e;color:#e5e9d9;border-color:transparent}.topbar{background:var(--bg);padding:12px 28px;min-height:61px}.topbar h1{font-size:16px;letter-spacing:0;font-weight:600}.content{padding:28px 34px}.pagehead h2{font-size:29px;letter-spacing:-.9px;font-weight:600}.pagehead{margin-bottom:25px}.eyebrow{font-size:11px;letter-spacing:.35px;text-transform:none;font-weight:500}.panel{box-shadow:none}.mapbox{background:#1b1e19;border-radius:6px}.maptools button,.linkslist button{background:#252822}.maplayout{gap:18px}.maplabel{top:18px;left:20px}.maplabel .eyebrow{font-size:14px;color:var(--text)}.chip{border-radius:4px;padding:2px 6px;background:#282c24;border:0}.chip.active,.chip.completed{color:#b6c9a0}.chip.paused,.chip.abandoned{color:#c6ad89}.chip.exploring,.chip.researching,.chip.improving{color:#aab9bd}.filters{gap:4px;border-bottom:1px solid var(--line);padding-bottom:10px}.filters button{border:0;background:none;color:var(--muted);padding:5px 10px}.filters button.selected{background:#34382e;color:var(--text)}.cards{display:block;border-top:1px solid var(--line)}.itemcard{display:grid;grid-template-columns:minmax(170px,1.1fr) minmax(180px,1.5fr) 145px 105px;gap:18px;align-items:center;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;padding:17px 9px}.itemcard:hover{background:#22251f;border-color:var(--line)}.itemcard h2{font-size:15px;letter-spacing:0}.itemcard .description{-webkit-line-clamp:2}.itemcard .row{justify-content:flex-start}.dialog{background:#23251f;border-color:#45483e;border-radius:8px}.toast{background:#30342a;border-color:#606650}.modal{backdrop-filter:none}.notegrid{grid-template-columns:1fr}.notegrid .panel{border:0;border-bottom:1px solid var(--line);border-radius:0;background:none}.project-page{max-width:1040px;margin:auto}.crumb{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12px;margin-bottom:28px}.crumb button{padding:3px 0}.project-title{font-size:38px;font-weight:600;letter-spacing:-1.4px;line-height:1.2;margin:8px 0 12px}.project-header{padding-bottom:24px;border-bottom:1px solid var(--line)}.project-columns{display:grid;grid-template-columns:minmax(0,1fr) 245px;gap:38px;margin-top:27px}.project-body{min-width:0}.project-section{padding-bottom:25px;margin-bottom:25px;border-bottom:1px solid var(--line)}.project-section h2{font-size:17px;letter-spacing:-.2px}.project-section .section-head{margin-bottom:14px}.project-text{white-space:pre-wrap;overflow-wrap:anywhere;color:#d5d7cd}.project-meta{border-left:1px solid var(--line);padding-left:22px;min-width:0;overflow-wrap:anywhere}.project-meta .stack{gap:9px}.project-note{border-bottom:1px solid var(--line);padding:15px 0}.project-note:last-child{border:0}.project-note h3{font-size:15px;margin-bottom:7px}.project-note p{white-space:pre-wrap;overflow-wrap:anywhere}.project-note button{padding:4px 8px}.project-meta .linkslist a{overflow-wrap:anywhere}.project-meta h3{font-size:12px;font-weight:500;color:var(--muted)}.project-meta>div{margin-bottom:24px}.project-meta .linkslist button{background:none;border:0;padding:3px 0;color:var(--accent)}.section-head button{font-size:12px;padding:5px 9px}.project-page .empty{padding:18px;text-align:left;border-radius:4px}.navicon{font-size:15px;color:var(--muted)}@media(max-width:950px){.itemcard{grid-template-columns:1fr 1fr 100px}.itemcard .item-date{display:none}.project-columns{grid-template-columns:1fr}.project-meta{border-left:0;padding-left:0;border-top:1px solid var(--line);padding-top:20px}}@media(max-width:650px){.content{padding:18px}.itemcard{grid-template-columns:1fr 100px}.itemcard>.description{display:none}.project-title{font-size:30px}}
+/* Shell */
+.topbar{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;align-items:center;gap:22px;padding:12px 32px;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.brand{font:400 23px/1 var(--serif);letter-spacing:-.01em;background:none;border:0;padding:0;min-height:0}
+.nav{display:flex;flex-wrap:wrap;gap:2px}
+.nav button{background:transparent;border:0;color:var(--muted);padding:7px 11px;border-radius:8px;min-height:34px}
+.nav button:hover{color:var(--ink);background:var(--surface-2)}
+.nav button.active{color:var(--ink);font-weight:500;background:var(--surface-2)}
+.topactions{margin-left:auto;display:flex;align-items:center;gap:8px}
+.cmdk{display:flex;align-items:center;gap:9px;height:36px;padding:0 10px 0 13px;border-radius:18px;color:var(--muted);min-width:220px;justify-content:flex-start}
+.cmdk kbd{margin-left:auto;font:11px var(--mono);border:1px solid var(--line);border-radius:5px;padding:1px 6px;color:var(--muted)}
+.iconbtn{width:36px;height:36px;padding:0;display:grid;place-items:center;border-radius:18px}
+.iconbtn svg,.cmdk svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.savestate{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px;white-space:nowrap}
+.content{max-width:1360px;margin:0 auto;padding:26px 32px 60px}
+.subnav[hidden]{display:none}
+.subnav{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 22px;border-bottom:1px solid var(--line)}
+.subnav button{background:transparent;border:0;border-bottom:2px solid transparent;border-radius:0;color:var(--muted);padding:8px 12px 10px;margin-bottom:-1px;min-height:0}
+.subnav button.active{color:var(--ink);border-bottom-color:var(--ink);font-weight:500}
+.pagehead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:16px;margin-bottom:20px}
+.pagehead h2{font:400 34px/1.1 var(--serif);letter-spacing:-.01em}
+.pagehead p{margin:6px 0 0;color:var(--muted)}
 
-/* Atlas 03 — paper, ink, and a single blue accent */
-:root{color-scheme:light;--bg:#faf9f6;--panel:#faf9f6;--panel2:#f2f1ed;--line:#e1dfd9;--text:#272723;--muted:#77766e;--accent:#244bb5;--green:#66816a;--radius:3px;--serif:Georgia,'Times New Roman',serif}
-body{font:14px/1.65 -apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;-webkit-font-smoothing:antialiased} .shell{grid-template-columns:202px minmax(0,1fr)}.sidebar{background:#f1f0eb;padding:31px 18px 21px;gap:42px}.brand{gap:9px;padding:0 8px}.brandmark{color:var(--accent);width:23px;height:29px;font-size:27px}.brand strong{font-family:var(--serif);font-size:30px;font-weight:400;letter-spacing:-1.8px}.sidebar .eyebrow{font-size:10px;text-transform:uppercase;letter-spacing:1.4px;color:#8b8980}.nav{gap:3px}.nav button{font-size:13px;padding:8px 10px;gap:11px;border:0;border-radius:3px}.nav button.active{background:#e4e5df;color:#222923;font-weight:600}.navicon{width:18px;display:grid;place-items:center;color:inherit}.navicon svg{width:16px;height:16px;stroke:currentColor;stroke-width:1.45;fill:none;stroke-linecap:round;stroke-linejoin:round}.sidebar-foot{gap:6px}.sidebar-foot button{margin-top:10px;text-align:left;background:none;border:0;padding:4px 0;color:var(--muted)}.topbar{padding:13px 42px;background:var(--bg);min-height:64px}.topbar .eyebrow{display:none}.topbar h1{font-size:12px;font-weight:500;color:var(--muted)}.search{background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;width:200px;padding:7px 2px}.content{padding:40px 46px}.pagehead{margin:5px 0 35px;align-items:end}.pagehead h2,.project-title,.inspector h2{font-family:var(--serif);font-weight:400;letter-spacing:-1.4px}.pagehead h2{font-size:43px;line-height:1.12}.pagehead p{font-size:14px;margin-top:10px}.pagehead:before{display:none}button{border:1px solid #d8d6cf;background:transparent;border-radius:4px;padding:7px 12px;font-size:13px}button:hover{border-color:#99998f;background:#efeee9}button.primary{background:#254bb0;color:white;border:1px solid #254bb0;font-weight:500}button.primary:hover{background:#193a92}button.quiet{color:var(--muted)}button.danger{color:#a43c35}input,textarea,select{background:#fffefa;border:1px solid #d8d6cf;border-radius:3px}.panel{background:transparent;border-color:var(--line);border-radius:3px}.chip{background:transparent;color:#75746a;padding:2px 0;gap:5px;font-size:12px}.chip:before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor;display:inline-block;margin-right:3px}.chip.active,.chip.completed{color:#46735a}.chip.paused,.chip.abandoned{color:#957043}.chip.exploring,.chip.researching,.chip.improving{color:#405ca0}.filters{padding:0 0 0;border-bottom:1px solid var(--line);gap:22px;margin-bottom:0}.filters button{padding:8px 0 12px;border-radius:0;border-bottom:2px solid transparent}.filters button.selected{background:none;color:var(--text);border-bottom-color:var(--accent)}.cards{border-top:0}.itemcard{padding:22px 0;gap:20px;grid-template-columns:minmax(160px,1.15fr) minmax(160px,1.45fr) 112px 106px}.itemcard:hover{background:#f2f1ed;border-color:var(--line)}.itemcard h2{font-weight:600;font-size:16px}.itemcard .description{font-size:13px;line-height:1.6}.item-date{font-variant-numeric:tabular-nums;text-align:right}.project-page{max-width:1110px}.crumb{margin:0 0 32px}.project-title{font-size:54px;line-height:1.07;margin:17px 0 18px}.project-header{padding-bottom:29px}.project-columns{grid-template-columns:minmax(0,1fr) 238px;gap:52px;margin-top:34px}.project-meta{padding-left:25px}.project-meta h3,.smallheading{font-size:11px;letter-spacing:1px;text-transform:uppercase;font-weight:600}.project-section h2{font-family:var(--serif);font-weight:400;font-size:25px;letter-spacing:-.4px}.project-section{padding-bottom:27px;margin-bottom:31px}.project-text{color:#44443d;line-height:1.8;font-size:14px}.project-note{padding:18px 0}.project-note h3{font-weight:600;font-size:15px}.project-page .empty,.empty{border:0;background:#f2f1ec;padding:20px;color:var(--muted);border-radius:0}.notegrid .panel{padding:20px 0}.notegrid .panel h2,.event h2{font-family:var(--serif);font-size:24px;font-weight:400}.event .panel{border:0;border-top:1px solid var(--line);padding:14px 0 25px}.syncgrid{gap:28px}.syncgrid .panel{border:0;border-top:1px solid var(--line);padding:18px 0}.dialog{background:#faf9f6;border:1px solid #d6d3cb;box-shadow:0 20px 70px #26251b26;border-radius:5px}.dialog h2{font-family:var(--serif);font-weight:400;font-size:29px}.modal{background:#29271c45}.toast{background:#282a25;color:#fff;border:0;box-shadow:0 8px 24px #0002}.maplayout{grid-template-columns:minmax(0,1fr) 265px;gap:26px;height:calc(100vh - 248px);min-height:440px}.mapbox{background:#f4f2ec;border:1px solid #dedbd2;border-radius:0;min-height:420px}.maplabel{top:17px;left:19px}.maplabel .eyebrow{font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:#68695e}.maptools button{background:#faf9f6;border-color:#dbd8d0}.legend{font-size:10px;color:#77766e}.inspector{border:0;border-left:1px solid var(--line);padding:3px 0 10px 23px;gap:17px}.inspector h2{font-size:29px;line-height:1.16}.inspector .primary{align-self:start}.linkslist button{background:transparent;border:0;padding:4px 0;color:var(--accent)}.node:focus-visible .node-core,.node:hover .node-core{stroke:#244bb5;stroke-width:3}.region-title{font-family:Georgia,serif;font-size:14px;letter-spacing:.1px;font-weight:400}.map-heading{display:flex;justify-content:space-between;align-items:end;margin:0 0 23px}.map-heading h2{font:400 43px/1.1 var(--serif);letter-spacing:-1.5px}.map-heading p{color:var(--muted);margin-top:7px}.edition{font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);white-space:nowrap}.themebutton{font-size:12px;border:0;color:var(--muted);text-align:left;padding:4px 0;background:none}.topactions{gap:18px}
-@media(max-width:1100px){.content{padding:29px 29px}.topbar{padding:12px 29px}.maplayout{grid-template-columns:minmax(0,1fr) 220px;gap:16px}.inspector{padding-left:15px}.itemcard{grid-template-columns:1fr 1.2fr 100px}.item-date{display:none}}@media(max-width:950px){.project-columns{grid-template-columns:1fr;gap:20px}.project-meta{padding-left:0}.shell{grid-template-columns:170px minmax(0,1fr)}}@media(max-width:780px){.shell{grid-template-columns:1fr}.sidebar{padding:8px}.content{padding:22px}.maplayout{grid-template-columns:1fr;height:auto}.inspector{border-left:0;padding:20px 0}.map-heading h2,.pagehead h2{font-size:35px}.project-title{font-size:40px}.edition{display:none}.navicon{display:none}}@media(max-width:650px){.itemcard{grid-template-columns:1fr 100px}.search{width:120px}}
+/* Cards and lists */
+.card,.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:18px 20px;min-width:0}
+.card h2{font:400 26px/1.15 var(--serif)}
+.cardhead{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:6px}
+.cardhead a,.cardhead .quiet{font-size:13px;color:var(--muted);text-decoration:none}
+.columns{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}
+.itemcard{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;display:flex;flex-direction:column;gap:10px;cursor:pointer;min-height:170px}
+.itemcard:hover{border-color:var(--line-strong);box-shadow:var(--shadow)}
+.itemcard h2{font-size:16px}
+.itemcard .description{margin:0;color:var(--muted);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.item-date{margin-top:auto}
+.notegrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+.notegrid .panel{cursor:pointer}.notegrid .panel h2{font-size:16px;margin:6px 0}
+.notegrid .panel p{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;margin:0 0 8px;white-space:pre-wrap}
+.filters{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
+.filters button{border-radius:16px;min-height:30px;padding:4px 12px;color:var(--muted)}
+.filters button.selected{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:2px 9px;border-radius:10px;background:var(--surface-2);color:var(--ink);white-space:nowrap}
+.chip::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--s-idea)}
+.chip.active::before{background:var(--s-active)}.chip.improving::before{background:var(--s-improving)}.chip.researching::before{background:var(--s-researching)}.chip.exploring::before{background:var(--s-exploring)}.chip.paused::before{background:var(--s-paused)}.chip.completed::before{background:var(--s-completed)}.chip.abandoned::before{background:var(--s-abandoned)}
+.listrow{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:12px 0;border-bottom:1px solid var(--line)}
+.extra-list{display:flex;flex-direction:column;max-width:980px}
+.extra-row{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:14px 0;border-bottom:1px solid var(--line)}
+.extra-row h3{font-size:15px;margin:0 0 3px}.extra-row p{margin:2px 0}
+.extra-row a{color:var(--muted);text-decoration:none;white-space:nowrap}
+.topic{margin:0 0 26px}.topic h3{font:400 22px var(--serif);margin:0 0 4px}
+.linkrows a{display:flex;justify-content:space-between;padding:11px 0;border-bottom:1px solid var(--line);text-decoration:none}
+.info{color:var(--muted);font-size:12px;margin:12px 0 0}
+.linkslist{display:flex;flex-direction:column;gap:4px;align-items:flex-start}
+.linkslist a,.linkslist button{font-size:13px;background:none;border:0;padding:3px 0;min-height:0;color:var(--ink);text-align:left;word-break:break-all}
+.direction-text{white-space:pre-wrap;margin:0}
 
-/* Paper board */
-.sticky-board{display:grid;grid-template-columns:repeat(auto-fill,minmax(245px,1fr));gap:26px;padding:20px 4px 35px;align-items:start}.sticky{background:var(--paper);color:#38352c;min-height:230px;padding:22px 21px 16px;box-shadow:0 2px 3px #38321b12,0 9px 18px -14px #38321b55;border:1px solid #423a2410;position:relative;overflow-wrap:anywhere}.sticky:before{content:'';position:absolute;top:0;left:0;right:0;height:5px;background:#63583a0c}.sticky h3{font:normal 23px/1.25 Georgia,serif;margin:12px 0 14px}.sticky .sticky-task{display:flex;align-items:flex-start;gap:9px;margin:9px 0;font-size:14px;cursor:pointer}.sticky input[type=checkbox]{appearance:auto;accent-color:#504c3e;width:16px;height:16px;margin:4px 0 0;flex-shrink:0}.sticky .done{text-decoration:line-through;opacity:.55}.sticky .sticky-body{white-space:pre-wrap;font-size:14px;line-height:1.6;margin:10px 0 16px}.sticky button{background:transparent;border:0;padding:3px;color:inherit;font-size:12px}.sticky button:hover{background:#63583a12}.sticky-foot{display:flex;justify-content:space-between;align-items:center;border-top:1px solid #423a241c;padding-top:11px;margin-top:20px;font-size:11px;color:#686151;gap:8px}.sticky-top{display:flex;justify-content:space-between;align-items:center;font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:#746b58}.sticky-empty{border:1px dashed #c6c0b3;min-height:230px;display:grid;place-items:center;background:transparent;color:var(--muted);font-size:14px}.sticky-empty:hover{background:#eeece4}.sticky-toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0 0}.sticky-toolbar button.active{background:var(--text);color:var(--bg)}.sticky-toolbar .muted{margin-left:auto}.sticky-board .sticky:nth-child(3n+2){transform:rotate(.35deg)}.sticky-board .sticky:nth-child(3n+1){transform:rotate(-.35deg)}
+/* Project page */
+.project-page{max-width:1180px}
+.crumb{display:flex;gap:8px;align-items:center;color:var(--muted);margin-bottom:12px}
+.project-header{display:flex;flex-direction:column;gap:10px;padding-bottom:18px;border-bottom:1px solid var(--line)}
+.project-title{font:400 42px/1.1 var(--serif);letter-spacing:-.01em}
+.project-columns{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:36px;margin-top:22px}
+.project-section{margin-bottom:28px}.section-head{margin-bottom:8px}.section-head h2{font:400 22px var(--serif)}
+.project-note{padding:12px 0;border-bottom:1px solid var(--line)}.project-note h3{font-size:15px}.project-text{white-space:pre-wrap;margin:4px 0 0}
+.project-meta{display:flex;flex-direction:column;gap:22px}.project-meta h3{font-size:13px;color:var(--muted);font-weight:500}
+.inline-title,.inline-body{width:100%;background:transparent;border:1px solid transparent;border-radius:8px;padding:6px 8px}
+.inline-title{font-weight:600}.inline-body{min-height:90px;white-space:pre-wrap}
+.inline-title:hover,.inline-body:hover,.inline-title:focus,.inline-body:focus{border-color:var(--line);background:var(--surface)}
 
-</style><style>.sticky{padding:16px 19px;min-height:250px}.sticky .paper-title,.sticky .paper-body,.sticky .paper-task{display:block;width:100%;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;color:#38352c!important;padding:4px 0;outline:none!important;min-width:0}.sticky .paper-title{font:normal 23px/1.3 Georgia,serif;margin:12px 0 6px}.sticky .paper-body{font:15px/1.6 inherit;line-height:1.6;resize:none;overflow:hidden;margin-bottom:8px}.sticky .paper-title::placeholder,.sticky .paper-body::placeholder{color:#716b57;opacity:.65}.sticky .paper-task{flex:1;font-size:14px}.sticky .paper-task.done{text-decoration:line-through;opacity:.55}.paper-colors{display:flex;gap:6px}.sticky .paper-colors button{width:13px;height:13px;border-radius:50%;background:var(--swatch);border:1px solid #504c3e40;padding:0}.sticky .paper-colors button.chosen{outline:1px solid #504c3e;outline-offset:2px}.sticky .sticky-foot select{background:transparent;color:#686151;border:0;font-size:11px;max-width:75%;padding:0}.sticky .paper-add{opacity:.65}.sticky .sticky-task{align-items:center}.sticky .sticky-task input[type=checkbox]{margin:0}.sticky-empty{font-size:30px}.sticky-board .sticky{transform:none!important}</style><style>.home-page{max-width:1050px;margin:28px auto}.home-grid{display:grid;grid-template-columns:1.25fr 1fr;gap:65px;margin-top:32px}.home-grid h2{font-size:19px;margin:26px 0 12px}.home-entry{display:flex;width:100%;justify-content:space-between;align-items:center;text-align:left;border:0;border-bottom:1px solid #dedbd4;border-radius:0;background:transparent;padding:14px 2px;font-size:14px}.home-entry small{display:block;font-size:11px;opacity:.65;margin-top:4px}.inline-title,.inline-body{font:inherit;color:inherit;background:transparent;border:1px solid transparent;border-radius:4px;padding:6px;width:100%;min-width:0}.inline-title{font-weight:600}.inline-body{min-height:95px;resize:vertical;line-height:1.65;white-space:pre-wrap}.inline-title:hover,.inline-body:hover,.inline-title:focus,.inline-body:focus{border-color:#bdb9af;outline:none}.capture{border:1px solid #d3d0c7;min-height:130px;margin-bottom:10px}.drag-paper{cursor:grab;touch-action:none;font-size:18px!important}.dragging{opacity:.55}.drop-target{outline:2px dashed #777;outline-offset:5px}@media(max-width:780px){.home-grid{grid-template-columns:1fr;gap:12px}}</style><style>.extra-list{max-width:960px}.extra-row{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line,#ccc);padding:18px 0;gap:20px}.extra-row h3,.extra-row p{margin:5px 0}.extra-widgets{margin:28px 0;padding:20px 0;border-top:1px solid #aaa6}.quick-links,.extra-widget-grid{display:flex;gap:12px;flex-wrap:wrap;margin:12px 0}.quick-links a,.extra-widget-grid button{padding:12px 16px;border:1px solid #aaa6;border-radius:5px;color:inherit;text-decoration:none}.extra-widget-grid strong{display:block;margin-top:6px}.custom-theme,.custom-theme #content,.custom-theme .panel,.custom-theme aside,.custom-theme header,.custom-theme main{background-color:var(--extra-bg)!important;color:var(--extra-ink)!important}.custom-theme h1,.custom-theme h2,.custom-theme h3,.custom-theme p,.custom-theme button,.custom-theme .muted{color:var(--extra-ink)!important}.has-wallpaper{background-size:cover;background-position:center;background-attachment:fixed}.has-wallpaper #content{background:color-mix(in srgb,var(--extra-bg) 88%,transparent)!important}.has-wallpaper main{background:transparent!important}</style><style>
-/* Atlas 0.5 home, map and library */
-.a05-home{display:grid;gap:18px;max-width:1330px;margin:auto}.a05-intro{border-bottom:1px solid var(--line);padding-bottom:18px}.a05-intro h1{font:normal clamp(32px,4vw,48px)/1.2 Georgia,serif;letter-spacing:-1.5px;margin:8px 0}.a05-columns{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(280px,1fr);gap:16px}.a05-stack{display:grid;gap:16px;align-content:start}.a05-card{border:1px solid var(--line);background:var(--panel);padding:20px;border-radius:8px;min-width:0}.a05-card h2{font:normal 24px Georgia,serif;margin:8px 0 12px}.a05-kicker{font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:var(--muted)}.a05-header{display:flex;justify-content:space-between;gap:12px;align-items:center}.a05-header>button{font-size:12px}.a05-project{width:100%;display:flex;justify-content:space-between;gap:16px;border:0;border-bottom:1px solid var(--line);border-radius:0;text-align:left;background:transparent;padding:12px 0}.a05-project strong{font-size:14px}.a05-project small{display:block;color:var(--muted);font-size:12px;margin-top:3px}.a05-links{display:flex;gap:9px;flex-wrap:wrap}.a05-links a{display:block;padding:9px 12px;text-decoration:none;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:5px}.a05-links a:hover{border-color:var(--accent)}.a05-stats{display:flex;gap:28px;margin-top:15px}.a05-stats strong{display:block;font:normal 29px Georgia,serif}.a05-stats span{font-size:12px;color:var(--muted)}.a05-mail a{display:block;color:var(--text);padding:12px 0;text-decoration:none;border-bottom:1px solid var(--line)}.a05-info{color:var(--muted);font-size:12px;margin-top:12px}.a05-stage{display:grid;grid-template-columns:minmax(0,1fr) 278px;gap:14px;height:calc(100vh - 205px);min-height:475px}.a05-graph{background:radial-gradient(ellipse at center,#26342d,#111b18 68%,#0c1412)!important;min-height:450px}.a05-graph .node{cursor:pointer}.a05-graph .node:hover .core{stroke:#f5fff6;stroke-width:2.5}.a05-graph .node text{font-size:12px;fill:#e3e9df;paint-order:stroke;stroke:#14201a;stroke-width:3px;stroke-linejoin:round;pointer-events:none}.a05-graph .legend{color:#b8c9bc}.a05-mapbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:8px 0 14px}.a05-mapbar input{width:260px;max-width:100%}.a05-mapbar select{padding:9px}.a05-inspector{overflow:auto}.a05-topic{margin:15px 0 24px;border-bottom:1px solid var(--line);padding-bottom:12px}.a05-topic h3{font:normal 22px Georgia,serif;margin:8px 0}.a05-topic .extra-row{border-bottom:1px solid var(--line)}@media(max-width:880px){.a05-columns,.a05-stage{grid-template-columns:1fr}.a05-stage{height:auto}.a05-graph{height:520px}}
-</style></head><body><div class="shell"><aside class="sidebar"><div class="brand"><div class="brandmark">✧</div><div><strong>Atlas</strong><div class="tiny muted">Personal archive</div></div></div><div><div class="eyebrow" style="padding:0 12px 8px">Workspace</div><nav class="nav" id="nav"></nav></div><div class="sidebar-foot"><div class="tiny muted"><span class="dot"></span><span id="storageLabel">Local workspace</span></div><div class="tiny muted">No account required</div><button id="sideSync">⇄ Local data</button></div></aside><main class="main"><header class="topbar"><div><div class="eyebrow">Personal workspace</div><h1 id="heading">My Atlas</h1></div><div class="topactions"><input class="search" id="search" placeholder="Search anything…" aria-label="Search"><button class="primary" id="quickAdd">＋ New</button></div></header><section class="content" id="content"></section></main></div><div class="modal" id="modal" hidden><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialogTitle" id="dialog"></div></div><div class="toast" id="toast" role="status" hidden></div>
+/* Sticky board */
+.sticky-toolbar{display:flex;gap:6px;align-items:center;margin-bottom:16px}
+.sticky-toolbar button.active{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.sticky-board{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:18px;align-items:start}
+.sticky{background:var(--paper);color:var(--paper-ink);border-radius:5px 5px 16px 5px;padding:12px 15px 12px;box-shadow:var(--shadow);min-height:230px;display:flex;flex-direction:column}
+.sticky.dragging{opacity:.55}.sticky.drop-target{outline:2px dashed var(--muted);outline-offset:4px}
+.sticky button{background:transparent;border:0;color:inherit;min-height:0;padding:2px 4px;opacity:.7}
+.sticky-top{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.drag-paper{cursor:grab;touch-action:none;font-size:16px}
+.paper-colors{display:flex;gap:6px}
+.paper-colors button{width:13px;height:13px;border-radius:50%;background:var(--swatch);border:1px solid rgba(0,0,0,.2);padding:0;opacity:1}
+.paper-colors button.chosen{outline:1.5px solid currentColor;outline-offset:2px}
+.paper-title,.paper-body,.paper-task{display:block;width:100%;border:0;background:transparent;color:inherit;padding:3px 0;outline:none}
+.paper-title{font:400 21px/1.3 var(--serif);margin:8px 0 2px}
+.paper-body{resize:none;overflow:hidden;min-height:40px}
+.paper-tasks{display:flex;flex-direction:column}
+.sticky .paper-add{align-self:flex-start;padding:4px 0;font-size:13px}
+.sticky-task{display:flex;align-items:center;gap:7px}.sticky-task input[type=checkbox]{margin:0;accent-color:currentColor}
+.paper-task.done{text-decoration:line-through;opacity:.55}
+.sticky-foot{display:flex;justify-content:space-between;align-items:center;margin-top:auto;padding-top:8px}
+.sticky-foot select{background:transparent;border:0;color:inherit;font-size:11px;max-width:70%;padding:0;opacity:.75}
+.sticky-empty{min-height:230px;font-size:28px;color:var(--muted);border:1px dashed var(--line-strong);background:transparent;border-radius:5px 5px 16px 5px}
+
+/* Forms, dialogs, toasts */
+.modal{position:fixed;inset:0;background:rgba(10,12,15,.45);display:grid;place-items:start center;padding-top:9vh;z-index:50}
+.modal[hidden]{display:none}
+.dialog{background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.25);width:min(640px,92vw);max-height:82vh;overflow:auto;padding:22px 24px}
+.dialog h2{font:400 24px var(--serif);margin-bottom:14px}
+.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.field{display:flex;flex-direction:column;gap:5px}.field.full{grid-column:1/-1}.field label{font-size:12px;color:var(--muted)}
+.actions{display:flex;justify-content:space-between;margin-top:18px}
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:60;box-shadow:var(--shadow)}
+.toast[hidden]{display:none}
+
+/* Command bar */
+.palette{position:fixed;inset:0;background:rgba(10,12,15,.4);z-index:55;display:grid;place-items:start center;padding-top:12vh}
+.palette[hidden]{display:none}
+.palette-box{width:min(620px,92vw);background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:0 24px 70px rgba(0,0,0,.3);overflow:hidden}
+.palette-box input{width:100%;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:16px 18px;font-size:16px;background:transparent;outline:none}
+.palette-list{max-height:52vh;overflow:auto;padding:6px}
+.palette-group{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:10px 12px 4px}
+.palette-item{display:flex;width:100%;justify-content:space-between;gap:12px;background:transparent;border:0;border-radius:9px;padding:9px 12px;text-align:left;min-height:0}
+.palette-item small{color:var(--muted)}
+.palette-item.on{background:var(--surface-2)}
+.palette-foot{display:flex;gap:16px;padding:9px 16px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+
+/* Home */
+.home-hero{padding:10px 0 22px}
+.home-hero h1{font:400 50px/1.05 var(--serif);letter-spacing:-.015em;margin:6px 0 8px}
+.home-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(460px,1fr));gap:18px;align-items:start}
+.home-col{display:flex;flex-direction:column;gap:18px;min-width:0}
+.mailtabs{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:12px}
+.mailtabs button{border-radius:17px;font-weight:500}
+.mailtabs button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.mailtabs .add{border-style:dashed;color:var(--muted);width:34px;padding:0}
+.mailopen{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 16px;border:1px solid var(--line);border-radius:12px;text-decoration:none;background:var(--surface-2)}
+.mailopen strong{font-weight:500}
+.proj{display:block;width:100%;text-align:left;background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:13px 0;min-height:0}
+.proj:hover .proj-title{text-decoration:underline;text-underline-offset:3px}
+.proj-top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.proj-title{font-weight:600}
+.proj-next{margin-top:5px;font-size:13px;color:var(--muted)}.proj-next span{color:var(--ink)}
+.proj-last{margin-top:2px;font-size:12px;color:var(--muted)}
+.todo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-top:12px}
+.todo{background:var(--paper);color:var(--paper-ink);border-radius:4px 4px 14px 4px;padding:13px 14px 11px;box-shadow:var(--shadow);min-height:220px;display:flex;flex-direction:column}
+.todo-title{font-weight:600;font-size:15px;margin-bottom:6px;background:none;border:0;padding:0;min-height:0;text-align:left;color:inherit}
+.todo label{display:flex;gap:8px;align-items:flex-start;padding:4px 0;font-size:13px}
+.todo label input{margin-top:3px;accent-color:currentColor}
+.todo .done span{text-decoration:line-through;opacity:.55}
+.todo-add{margin-top:auto;padding-top:6px}
+.todo-add input{width:100%;background:transparent;border:0;border-bottom:1px dashed currentColor;border-radius:0;padding:4px 0;font-size:12px;color:inherit;opacity:.75}
+.qlinks{display:flex;flex-wrap:wrap;gap:8px}
+.qlinks a{display:flex;align-items:center;gap:8px;height:38px;padding:0 14px 0 8px;border:1px solid var(--line);border-radius:10px;text-decoration:none;background:var(--surface)}
+.qlinks a:hover{border-color:var(--line-strong)}
+.qlinks .ico{width:24px;height:24px;border-radius:6px;background:var(--surface-2);display:grid;place-items:center;font-size:11px;font-weight:600}
+.qlinks .more{border-style:dashed;color:var(--muted);padding:0 14px}
+.check{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line)}
+.check input[type=checkbox]{width:16px;height:16px;accent-color:var(--ink)}
+.check .who{font-size:12px;color:var(--muted)}
+.check-what{background:none;border:0;padding:0;min-height:0;text-align:left}
+.pill{font-size:12px;padding:3px 9px;border-radius:10px;background:var(--surface-2);color:var(--muted);white-space:nowrap}
+.pill.late{background:var(--late-bg);color:var(--late-ink)}
+.addline{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) auto;gap:8px;margin-top:12px}
+
+/* Map */
+.map-page{display:grid;grid-template-columns:260px minmax(0,1fr) 290px;gap:0;border:1px solid var(--line);border-radius:var(--r);background:var(--surface);overflow:hidden;height:calc(100vh - 140px);min-height:560px}
+.map-side{padding:18px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:18px;overflow:auto}
+.map-side input{width:100%;border-radius:18px}
+.map-kinds button{display:flex;width:100%;align-items:center;gap:9px;background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:9px 2px;min-height:0;text-align:left}
+.map-kinds button .n{margin-left:auto;color:var(--muted)}
+.map-kinds button.off{color:var(--faint)}.map-kinds button.off .dot{opacity:.3}
+.map-recent div{padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}
+.map-stage{position:relative;display:flex;flex-direction:column;min-width:0;background:var(--bg)}
+.map-stage svg{flex:1;width:100%;min-height:0;cursor:grab;touch-action:none}
+.map-stage svg:active{cursor:grabbing}
+.map-stage .edge{fill:none;stroke:var(--edge);stroke-width:1.3}
+.map-stage .edge.note{stroke-dasharray:3 4}
+.map-stage .edge.hot{stroke:var(--ink);stroke-opacity:.55;stroke-width:1.7}
+.map-stage .node{cursor:pointer}
+.map-stage .node text{font-size:12px;fill:var(--muted);paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round;pointer-events:none}
+.map-stage .node.project text,.map-stage .node.idea text{fill:var(--ink)}
+.map-stage .node.sel text{font-weight:600;font-size:14px;fill:var(--ink)}
+.map-stage .node.dim{opacity:.28}
+.map-stage .node:focus{outline:none}.map-stage .node:focus .core{stroke:var(--focus);stroke-width:2.5}
+.map-tools{position:absolute;right:14px;top:14px;display:flex;gap:4px}
+.map-tools button{width:34px;padding:0;background:var(--surface)}
+.map-link{margin:0 16px 16px;display:flex;align-items:center;gap:8px;padding:0 6px 0 16px;height:46px;border:1px solid var(--line);border-radius:23px;background:var(--surface)}
+.map-link input{flex:1;border:0;background:transparent;padding:0;outline:none}
+.map-link button.primary{border-radius:17px}
+.map-inspect{padding:18px;border-left:1px solid var(--line);overflow:auto;display:flex;flex-direction:column;gap:12px}
+.map-inspect h2{font:400 28px/1.15 var(--serif)}
+.map-inspect .rel{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line)}
+.map-inspect .rel button{background:none;border:0;padding:0;min-height:0;text-align:left}
+.map-inspect .rel .quiet{padding:2px 6px}
+.map-empty{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);pointer-events:none;text-align:center;padding:40px}
+
+@media (max-width:1100px){
+  .map-page{grid-template-columns:minmax(0,1fr);height:auto}
+  .map-side,.map-inspect{border:0;border-top:1px solid var(--line)}
+  .map-stage svg{height:520px;flex:none}
+  .project-columns{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:700px){
+  .topbar,.content{padding-left:16px;padding-right:16px}
+  .home-grid{grid-template-columns:minmax(0,1fr)}
+  .home-hero h1{font-size:38px}
+  .cmdk{min-width:0}
+  .formgrid,.addline{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.iconbtn.on{background:var(--surface-2);color:var(--ink)}
+</style></head>
+<body>
+<header class="topbar">
+  <button class="brand" id="brand" aria-label="Atlas home">Atlas</button>
+  <nav class="nav" id="nav" aria-label="Main"></nav>
+  <div class="topactions">
+    <span class="savestate" title="Your workspace is saved in a database on this Mac"><span class="dot" aria-hidden="true"></span><span id="storageLabel">Saved on this Mac</span></span>
+    <button class="cmdk" id="cmdk" aria-label="Search or create (Command K)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>Search or create<kbd>⌘K</kbd></button>
+    <button class="iconbtn" id="quickAdd" aria-label="Create something new" title="New"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+    <button class="iconbtn" id="settingsBtn" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  </div>
+</header>
+<main class="content" id="content"><nav class="subnav" id="subnav" aria-label="Pages in this section" hidden></nav><div id="page"></div></main>
+<div class="modal" id="modal" hidden><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialogTitle" id="dialog"></div></div>
+<div class="palette" id="palette" hidden><div class="palette-box" role="dialog" aria-modal="true" aria-label="Search or create"><input id="paletteInput" placeholder="Search, jump to a page, or create…" aria-label="Search, jump to a page, or create" autocomplete="off"><div class="palette-list" id="paletteList" role="listbox"></div><div class="palette-foot"><span>↑ ↓ move</span><span>↵ open</span><span>esc close</span></div></div></div>
+<div class="toast" id="toast" role="status" hidden></div>
 <script>
 'use strict';
 /* Atlas interface. One file, one renderer per page.
@@ -100,21 +353,53 @@ function validate(d) {
   }
   for (const k of ['bookmarks', 'library', 'media']) if (!Array.isArray(d[k])) d[k] = [];
   if (!d.widgets || typeof d.widgets !== 'object') d.widgets = {links: true, chess: true, library: true};
+  // 0.6: things waiting on other people.
+  d.checkups = Array.isArray(d.checkups) ? d.checkups.filter(c => c && typeof c.id === 'string' && typeof c.what === 'string') : [];
+  for (const c of d.checkups) {
+    c.who = String(c.who || '');
+    c.tag = String(c.tag || '');
+    c.since = String(c.since || today()).slice(0, 10);
+    c.done = !!c.done;
+  }
+  // 0.6: settings that used to live only in this window's storage now travel with the workspace and its backups.
+  const s = d.settings && typeof d.settings === 'object' ? d.settings : {};
+  d.settings = {
+    ...s,
+    theme: ['system', 'light', 'dark'].includes(s.theme) ? s.theme : legacyTheme(),
+    name: String(s.name || ''),
+    mail: Array.isArray(s.mail) ? s.mail.filter(m => m && typeof m.name === 'string').map(m => ({id: String(m.id || uid()), name: m.name, url: String(m.url || '')})) : DEFAULT_MAIL.map(m => ({...m, id: uid()})),
+    home: {mail: true, projects: true, todo: true, links: true, checkups: true, ...(s.home && typeof s.home === 'object' ? s.home : {})}
+  };
   return d;
 }
+const DEFAULT_MAIL = [{name: 'Gmail', url: 'https://mail.google.com/'}, {name: 'Outlook', url: 'https://outlook.live.com/mail/'}];
+// Before 0.6 the theme was kept in the window's own storage. Read it once so nobody's choice resets.
+function legacyTheme() {
+  try {
+    const old = JSON.parse(localStorage.getItem('atlas.appearance') || '{}').theme;
+    return old === 'Midnight' ? 'dark' : old ? 'light' : 'system';
+  } catch { return 'system'; }
+}
 
-let storageOK = true, data;
+let storageOK = true, readFailed = false, data;
 try {
   const saved = window.ATLAS_LOCAL_DATA ? JSON.stringify(window.ATLAS_LOCAL_DATA) : localStorage.getItem(KEY);
   data = saved ? validate(JSON.parse(saved)) : validate(seed());
 } catch (e) {
   // Never overwrite the stored workspace if it could not be read.
   storageOK = false;
+  readFailed = true;
   data = validate(seed());
 }
 
 let saveQueue = Promise.resolve();
 function persist() {
+  if (readFailed) {
+    // The saved workspace could not be read. Saving now would replace it with this empty one.
+    $('#storageLabel').textContent = 'Not saving: workspace could not be read';
+    toast('Changes are not being saved, to protect your existing workspace. Restore a backup from Local data.');
+    return;
+  }
   if (window.ATLAS_LOCAL_DATA) {
     const payload = JSON.stringify(data);
     $('#storageLabel').textContent = 'Saving locally…';
@@ -149,23 +434,23 @@ const stickies = () => data.stickies;
 const relatedOf = i => [...new Set([...i.related, ...data.items.filter(x => x.related.includes(i.id)).map(x => x.id)])].map(itemBy).filter(Boolean);
 
 /* ---------- Navigation ---------- */
-// [id, label, page heading, icon path]
-const NAV = [
-  ['home', 'Home', 'Home', '<path d="M3 10 12 3l9 7v11H3z M9 21v-8h6v8"/>'],
-  ['map', 'Map', 'Neural map', '<circle cx="12" cy="12" r="9"/><path d="m15 9-2 4-4 2 2-4z"/>'],
-  ['projects', 'Projects', 'Projects', '<rect x="3" y="5" width="18" height="15" rx="2"/><path d="M3 9h18M8 5V3"/>'],
-  ['interests', 'Interests', 'Interests', '<path d="M20 8c0 5-8 10-8 10S4 13 4 8c0-5 6-5 8-1 2-4 8-4 8 1z"/>'],
-  ['notes', 'Notes', 'Notebook', '<rect x="5" y="3" width="14" height="18" rx="1"/><path d="M9 8h6M9 12h6M9 16h4"/>'],
-  ['sticky', 'Sticky notes', 'Sticky notes', '<path d="M4 3h16v12l-6 6H4z M14 21v-6h6"/>'],
-  ['direction', 'Direction', 'Direction', '<path d="M4 19 19 4M9 4h10v10"/>'],
-  ['mail', 'Mail', 'Mail', '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 7 9-7"/>'],
-  ['bookmarks', 'Bookmarks', 'Bookmarks', '<path d="M6 3h12v18l-6-4-6 4z"/>'],
-  ['library', 'Library', 'Library', '<path d="M4 4h4v16H4z M10 4h4v16h-4z M17 5l3 14"/>'],
-  ['chess', 'Chess', 'Chess', '<path d="M5 20h14l-2-4H7z M8 16l1-5-3 1-2-4 7-6 5 3 2 11"/>'],
-  ['appearance', 'Appearance', 'Appearance', '<circle cx="12" cy="12" r="8"/><path d="M12 4v16"/>'],
-  ['media', 'TV & media', 'TV & media', '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/>'],
-  ['sync', 'Local data', 'Local data', '<path d="M4 8h15l-4-4m5 12H5l4 4"/>']
+// Six sections in the top menu, each holding one or more pages. Settings sits behind the gear button.
+const SECTIONS = [
+  ['home', 'Home', ['home']],
+  ['projects', 'Projects', ['projects', 'direction']],
+  ['notes', 'Notes', ['notes', 'sticky']],
+  ['collections', 'Collections', ['library', 'media', 'bookmarks', 'interests']],
+  ['map', 'Map', ['map']],
+  ['mail', 'Mail', ['mail']],
+  ['settings', 'Settings', ['appearance', 'sync', 'chess']]
 ];
+const PAGE_LABELS = {
+  home: 'Home', projects: 'Projects', direction: 'Direction', notes: 'Notebook', sticky: 'Sticky notes',
+  library: 'Books', media: 'TV & media', bookmarks: 'Bookmarks', interests: 'Interests', map: 'Map', mail: 'Mail',
+  appearance: 'Appearance', sync: 'Local data & backups', chess: 'Chess.com', detail: 'Project'
+};
+const PAGE_IDS = SECTIONS.flatMap(s => s[2]);
+const sectionOf = p => p === 'detail' ? (itemBy(selected)?.type === 'interest' ? 'collections' : 'projects') : (SECTIONS.find(s => s[2].includes(p)) || SECTIONS[0])[0];
 
 let page = 'home', selected = '', filter = 'All', query = '', modalReturn = null;
 
@@ -173,8 +458,8 @@ function go(p) {
   page = p;
   filter = 'All';
   query = '';
-  $('#search').value = '';
   render();
+  window.scrollTo(0, 0);
 }
 function showItem(id) {
   selected = id;
@@ -200,8 +485,12 @@ const PAGES = {
 };
 
 function render() {
-  $('#nav').innerHTML = NAV.map(([id, label, , icon]) => `<button data-nav="${id}" class="${page === id ? 'active' : ''}"><span class="navicon"><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg></span>${esc(label)}</button>`).join('');
-  $('#heading').textContent = page === 'detail' ? 'Workspace / ' + (itemBy(selected)?.title || 'Project') : (NAV.find(n => n[0] === page) || NAV[0])[2];
+  const sec = sectionOf(page), pages = (SECTIONS.find(s => s[0] === sec) || SECTIONS[0])[2];
+  $('#nav').innerHTML = SECTIONS.filter(s => s[0] !== 'settings').map(([id, label, list]) => `<button data-nav="${list[0]}" class="${sec === id ? 'active' : ''}" ${sec === id ? 'aria-current="page"' : ''}>${esc(label)}</button>`).join('');
+  $('#settingsBtn').classList.toggle('on', sec === 'settings');
+  $('#subnav').innerHTML = !query.trim() && pages.length > 1 ? pages.map(p => `<button data-nav="${p}" class="${p === page ? 'active' : ''}">${esc(PAGE_LABELS[p])}</button>`).join('') : '';
+  $('#subnav').hidden = !$('#subnav').innerHTML;
+  document.title = 'Atlas · ' + (query.trim() ? 'Search' : page === 'detail' ? (itemBy(selected)?.title || 'Project') : PAGE_LABELS[page]);
   if (query.trim()) return renderSearch();
   (PAGES[page] || renderHome)();
 }
@@ -240,10 +529,6 @@ function closeModal() {
   modalReturn?.focus();
 }
 
-function inspector(i) {
-  const r = regionOf(i), notes = data.notes.filter(n => n.itemId === i.id), events = data.events.filter(e => e.itemId === i.id).sort(byNewest('date'));
-  return `<div class="eyebrow" style="color:${r.color}">${esc(itemLabel(i))}</div><div class="stack"><h2>${esc(i.title)}</h2><button class="primary" data-open="${esc(i.id)}">Open page →</button><div class="row">${chip(i.status)}<button class="quiet tiny" data-edit="${esc(i.id)}">Edit ↗</button></div><p class="direction-text muted">${esc(i.description || 'No description yet.')}</p></div><div class="divider"></div><div><div class="smallheading">Next direction</div><p class="direction-text" style="margin-top:6px">${esc(i.next || 'Nothing set yet.')}</p></div>${i.links.length ? `<div class="linkslist">${linkList(i.links)}</div>` : ''}<div class="divider"></div><div class="stack"><div class="row between"><div class="smallheading">Connected places</div><button class="quiet tiny" data-edit="${esc(i.id)}">Edit</button></div><div class="linkslist">${relatedOf(i).map(x => `<button data-open="${esc(x.id)}">↗ ${esc(x.title)}</button>`).join('') || '<span class="muted tiny">No connections yet.</span>'}</div></div><div class="divider"></div><div class="stack"><div class="row between"><div class="smallheading">Notes (${notes.length})</div><button class="quiet tiny" data-note-new="${esc(i.id)}">＋ Add</button></div>${notes.map(n => `<button style="text-align:left" data-note-edit="${esc(n.id)}">${esc(n.title)}</button>`).join('') || '<span class="muted tiny">No notes yet.</span>'}</div><div class="divider"></div><div class="stack"><div class="row between"><div class="smallheading">Decisions & updates</div><button class="quiet tiny" data-event-new="${esc(i.id)}">＋ Log</button></div>${events.slice(0, 4).map(e => `<div><div class="tiny muted">${esc(e.date)} · ${esc(e.kind)}</div><p>${esc(e.title)}</p></div>`).join('') || '<span class="muted tiny">No logged decisions.</span>'}</div><div class="tiny muted">Updated ${esc(i.updatedAt.slice(0, 10))}</div>`;
-}
 
 function itemCard(i) {
   return `<article class="itemcard" data-open="${esc(i.id)}" tabindex="0" role="button"><div><h2>${esc(i.title)}</h2><div class="tiny muted">${esc(regionOf(i).name)} · ${data.notes.filter(n => n.itemId === i.id).length} notes</div></div><p class="description">${esc(i.description || 'No description yet.')}</p><div>${chip(i.status)}</div><div class="tiny muted item-date">${esc(i.updatedAt.slice(0, 10))} →</div></article>`;
@@ -259,84 +544,233 @@ function captureNote(body) {
 }
 
 /* ---------- Pages ---------- */
+const DAY = 864e5;
+function ago(when) {
+  if (!when) return '';
+  const d = Math.floor((new Date(today()) - new Date(String(when).slice(0, 10))) / DAY);
+  if (d <= 0) return 'today';
+  if (d === 1) return 'yesterday';
+  if (d < 7) return d + ' days ago';
+  if (d < 14) return 'last week';
+  if (d < 60) return Math.floor(d / 7) + ' weeks ago';
+  return new Date(String(when).slice(0, 10)).toLocaleDateString('en-GB', {day: 'numeric', month: 'short', year: 'numeric'});
+}
+const daysSince = when => Math.max(0, Math.floor((new Date(today()) - new Date(String(when).slice(0, 10))) / DAY));
+
+// The most recent thing that happened to a project: an edit, a note, or a logged update.
+function lastActivity(i) {
+  const cands = [{at: i.updatedAt, what: 'Edited'}];
+  for (const n of data.notes) if (n.itemId === i.id) cands.push({at: n.updatedAt || n.createdAt, what: n.createdAt && n.updatedAt && String(n.createdAt).slice(0, 10) !== String(n.updatedAt).slice(0, 10) ? 'Note edited' : 'Note added'});
+  for (const e of data.events) if (e.itemId === i.id) cands.push({at: e.date, what: e.kind === 'Status change' ? 'Status changed' : e.kind === 'Discovery' ? 'Added' : e.kind + ': ' + e.title});
+  return cands.filter(c => c.at).sort((a, b) => String(b.at).slice(0, 10).localeCompare(String(a.at).slice(0, 10)))[0] || cands[0];
+}
+
+const greeting = () => {
+  const h = new Date().getHours();
+  return (h < 5 ? 'Good evening' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening') + (data.settings.name.trim() ? ', ' + data.settings.name.trim() : '') + '.';
+};
+let mailTab = 0;
+
 function renderHome() {
-  const work = data.items.filter(i => i.type !== 'interest'),
-    active = work.filter(i => ['Active', 'Improving', 'Researching', 'Exploring'].includes(i.status)),
-    recent = [...work].sort(byNewest('updatedAt')).slice(0, 5),
-    reading = data.library.filter(b => b.status === 'Reading'),
-    watching = data.media.filter(m => m.status === 'Continue'),
+  const show = data.settings.home,
+    inProgress = data.items.filter(i => i.type !== 'interest' && ['Active', 'Improving', 'Researching'].includes(i.status))
+      .map(i => ({i, last: lastActivity(i)})).sort((a, b) => String(b.last.at).slice(0, 10).localeCompare(String(a.last.at).slice(0, 10))),
+    lists = stickies().filter(n => !n.archived).slice(0, 4),
+    openChecks = data.checkups.filter(c => !c.done).sort((a, b) => a.since.localeCompare(b.since)),
+    reading = data.library.filter(b => b.status === 'Reading').length,
+    nextCount = inProgress.filter(x => x.i.next).length,
+    accounts = data.settings.mail,
+    acct = accounts[Math.min(mailTab, accounts.length - 1)],
     quick = [...QUICK_DEFAULTS, ...data.bookmarks.filter(n => n.pin && safeLink(n.url)).map(n => [n.title, n.url])];
-  $('#content').innerHTML = `<div class="a05-home"><header class="a05-intro"><div class="eyebrow">${esc(new Date().toLocaleDateString('en-GB', {weekday: 'long', day: 'numeric', month: 'long'}))} · YOUR WORKSPACE</div><h1>Your day, in one place.</h1><p class="muted">Everything you are working on, learning and returning to.</p></header><div class="a05-columns"><div class="a05-stack">`
-    + `<section class="a05-card"><div class="a05-header"><span class="a05-kicker">01 / Progress</span><button data-nav="projects">All projects ↗</button></div><h2>Pick up where you left off</h2>`
-    + (recent.length ? recent.map(i => `<button class="a05-project" data-open="${esc(i.id)}"><span><strong>${esc(i.title)}</strong><small>${esc(i.status)} · ${esc(i.next || 'Choose your next step')}</small></span><span>↗</span></button>`).join('') : '<p class="muted">Your projects will appear here.</p>')
-    + `<div class="a05-stats"><div><strong>${active.length}</strong><span>in progress</span></div><div><strong>${data.notes.length}</strong><span>notes</span></div><div><strong>${data.items.length}</strong><span>map nodes</span></div></div></section>`
-    + `<section class="a05-card"><div class="a05-header"><span class="a05-kicker">02 / Quick links</span><button data-nav="bookmarks">Edit bookmarks ↗</button></div><h2>Go somewhere</h2><div class="a05-links">${quick.map(v => extLink(v[0], v[1])).join('')}</div></section>`
-    + `<section class="a05-card"><div class="a05-kicker">03 / Notes</div><h2>Capture an idea</h2><textarea id="a05-capture" style="min-height:105px;margin:5px 0 12px" placeholder="Something to remember, research or build…" aria-label="Capture an idea"></textarea><button id="a05-capture-save" class="primary">Save to notebook</button></section></div>`
-    + `<div class="a05-stack"><section class="a05-card"><div class="a05-header"><span class="a05-kicker">04 / Communication</span><button data-nav="mail">Mail ↗</button></div><h2>Check your inboxes</h2><div class="a05-mail">${extLink('Gmail', 'https://mail.google.com/')}${extLink('Outlook', 'https://outlook.live.com/mail/')}</div><p class="a05-info">These open your actual inboxes. A combined message list requires Google and Microsoft authorisation; it is not connected yet.</p></section>`
-    + `<section class="a05-card"><div class="a05-header"><span class="a05-kicker">05 / Collections</span><button data-nav="library">Library ↗</button></div><h2>Keep exploring</h2><p class="muted">${reading.length} books in progress · ${watching.length} shows to continue</p>${reading.slice(0, 2).map(n => `<div class="a05-project">${esc(n.title)} <span class="muted">Reading</span></div>`).join('')}${watching.slice(0, 2).map(n => `<div class="a05-project">${esc(n.title)} <span class="muted">Watch</span></div>`).join('')}<div class="a05-links" style="margin-top:14px"><button data-nav="library">Books ↗</button><button data-nav="media">TV & media ↗</button><button data-nav="chess">Chess ↗</button></div></section>`
-    + `<section class="a05-card"><div class="a05-kicker">06 / Direction</div><h2>The bigger picture</h2><p class="muted direction-text">${esc(data.direction.summary || 'Where you want to go next.')}</p><button data-nav="map" style="margin-top:15px">Explore neural map ↗</button></section></div></div></div>`;
-  $('#a05-capture-save').onclick = () => {
-    const body = $('#a05-capture').value.trim();
-    if (body) captureNote(body);
+  const summary = [
+    nextCount ? `${nextCount} next action${nextCount > 1 ? 's' : ''}` : '',
+    openChecks.length ? `${openChecks.length} thing${openChecks.length > 1 ? 's' : ''} waiting on other people` : '',
+    reading ? `${reading} book${reading > 1 ? 's' : ''} in progress` : ''
+  ].filter(Boolean).join(' · ');
+
+  const mail = !show.mail ? '' : `<section class="card" aria-label="Mail"><div class="mailtabs" role="tablist">${accounts.map((a, k) => `<button role="tab" aria-selected="${a === acct}" class="${a === acct ? 'on' : ''}" data-mail-tab="${k}">${esc(a.name)}</button>`).join('')}<button class="add" data-nav="appearance" aria-label="Add or edit email accounts" title="Add or edit email accounts">+</button></div>`
+    + (acct ? (safeLink(acct.url) ? `<a class="mailopen" href="${esc(safeLink(acct.url))}" target="_blank" rel="noopener noreferrer"><span><strong>Open ${esc(acct.name)}</strong><span class="muted"> in your browser</span></span><span aria-hidden="true">↗</span></a>` : `<p class="muted">Add a web address for ${esc(acct.name)} in Settings.</p>`) : '<p class="muted">Add your email accounts in Settings.</p>')
+    + `<p class="info">Messages can’t be shown inside Atlas yet: that needs Gmail and Outlook sign-in, which isn’t built. Until then each tab opens that inbox.</p></section>`;
+
+  const projects = !show.projects ? '' : `<section class="card" aria-label="Projects in progress"><div class="cardhead"><h2>Projects in progress</h2><button class="quiet" data-nav="projects">All projects →</button></div>`
+    + (inProgress.length ? inProgress.slice(0, 6).map(({i, last}) => `<button class="proj" data-open="${esc(i.id)}"><div class="proj-top"><span class="proj-title">${esc(i.title)}</span>${chip(i.status)}</div><div class="proj-next">Next: <span>${esc(i.next || 'not set')}</span></div><div class="proj-last">${esc(last.what)} · ${esc(ago(last.at))}</div></button>`).join('')
+      : `<div class="empty">Projects marked Active, Improving or Researching show here. <button class="quiet" data-new="project">+ New project</button></div>`)
+    + `</section>`;
+
+  const todo = !show.todo ? '' : `<section class="card" aria-label="To do"><div class="cardhead"><h2>To do</h2><div class="row"><button class="quiet" data-todo-new>+ New list</button><button class="quiet" data-nav="sticky">All notes →</button></div></div>`
+    + (lists.length ? `<div class="todo-grid">${lists.map(n => `<div class="todo" style="--paper:var(--paper-${PAPER[n.color] ? n.color : 'yellow'})" data-paper="${esc(n.id)}"><button class="todo-title" data-find-paper="${esc(n.id)}">${esc(n.title || n.body.split('\n')[0].slice(0, 40) || 'Untitled list')}</button>${n.tasks.map((t, j) => `<label class="${t.done ? 'done' : ''}"><input type="checkbox" data-paper-check="${j}" ${t.done ? 'checked' : ''}><span>${esc(t.text || '…')}</span></label>`).join('')}<div class="todo-add"><input data-todo-add placeholder="+ Add task" aria-label="Add a task to ${esc(n.title || 'this list')}"></div></div>`).join('')}</div>`
+      : `<div class="empty">Make a list for each part of your life, such as work, personal and side projects. <button class="quiet" data-todo-new>+ New list</button></div>`)
+    + `</section>`;
+
+  const links = !show.links ? '' : `<section class="card" aria-label="Quick links"><div class="kicker" style="margin-bottom:10px">Quick links</div><div class="qlinks">${quick.filter(v => safeLink(v[1])).map(([t, u]) => `<a href="${esc(safeLink(u))}" target="_blank" rel="noopener noreferrer"><span class="ico" aria-hidden="true">${esc((t.match(/[A-Za-z0-9]/) || ['·'])[0].toUpperCase())}</span>${esc(t)}</a>`).join('')}<a class="more" href="#" data-nav="bookmarks">+ Add</a></div></section>`;
+
+  const checks = !show.checkups ? '' : `<section class="card" aria-label="Check up on"><div class="cardhead"><h2>Check up on</h2><span class="muted tiny">Waiting on other people</span></div>`
+    + (openChecks.length ? openChecks.map(c => {
+      const d = daysSince(c.since);
+      return `<div class="check"><input type="checkbox" data-check-done="${esc(c.id)}" aria-label="Mark ${esc(c.what)} as done"><div><button class="check-what" data-check-edit="${esc(c.id)}">${esc(c.what)}</button><div class="who">${esc([c.who, c.tag].filter(Boolean).join(' · ') || 'No one set')}</div></div><span class="pill ${d > 3 ? 'late' : ''}">${d === 0 ? 'today' : d + (d === 1 ? ' day' : ' days')}</span></div>`;
+    }).join('') : '<p class="muted">Nothing waiting. Add a reply, quote or document you’re waiting for.</p>')
+    + `<form class="addline" id="checkAdd"><input name="what" placeholder="Waiting for…" aria-label="What you’re waiting for" required><input name="who" placeholder="From whom" aria-label="From whom"><input name="tag" placeholder="Tag" aria-label="Tag" list="checkTags"><button class="primary">Add</button><datalist id="checkTags">${[...new Set(data.checkups.map(c => c.tag).filter(Boolean))].map(t => `<option value="${esc(t)}">`).join('')}</datalist></form></section>`;
+
+  $('#page').innerHTML = `<header class="home-hero"><div class="kicker">${esc(new Date().toLocaleDateString('en-GB', {weekday: 'long', day: 'numeric', month: 'long'}))}</div><h1>${esc(greeting())}</h1><p class="muted">${esc(summary || 'A quiet day so far.')}</p></header>`
+    + `<div class="home-grid"><div class="home-col">${mail}${todo}</div><div class="home-col">${projects}${links}${checks}</div></div>`;
+  const form = $('#checkAdd');
+  if (form) form.onsubmit = e => {
+    e.preventDefault();
+    const f = new FormData(form), what = String(f.get('what')).trim();
+    if (!what) return;
+    data.checkups.push({id: uid(), what, who: String(f.get('who')).trim(), tag: String(f.get('tag')).trim(), since: today(), done: false, createdAt: now()});
+    save();
+    $('#checkAdd input[name=what]')?.focus();
   };
 }
 
-/* Map: one graph, nodes grouped by area, lines only for links the user made. */
-const MAP_COLORS = {tech: '#87b0d8', business: '#d9ae80', property: '#deb17a', research: '#b8a4d8', life: '#9ccbae', explore: '#d6a0b7'};
-const MAP_W = 1200, MAP_H = 800;
-let mapFilter = 'all', mapSearch = '', mapZoom = 1, mapPan = {x: 0, y: 0};
+/* ---------- Map ----------
+   An organic network of projects, ideas, interests and (optionally) notes.
+   Lines come only from links people made: an item's connections, or a note attached to an item. */
+const NODE_KINDS = [['project', 'Projects'], ['idea', 'Ideas'], ['interest', 'Interests'], ['note', 'Notes']];
+let mapKinds = new Set(['project', 'idea', 'interest']), mapSearch = '', mapFocus = false, mapZoom = 1, mapPan = {x: 0, y: 0}, mapCache = null;
 
-function mapLayout() {
-  const all = data.items.filter(i => (mapFilter === 'all' || i.type === mapFilter || (mapFilter === 'project' && i.type === 'idea')) && [i.title, i.description, i.next].join(' ').toLowerCase().includes(mapSearch.toLowerCase()));
-  const groups = [...new Set(all.map(i => i.region))], pos = new Map();
-  groups.forEach((region, k) => {
-    const angle = k * 2 * Math.PI / Math.max(groups.length, 1) - 1.2,
-      cx = MAP_W / 2 + Math.cos(angle) * 315, cy = MAP_H / 2 + Math.sin(angle) * 228;
-    all.filter(i => i.region === region).forEach((n, j) => {
-      const a = j * 2.39996 + k * .37, r = 27 + Math.sqrt(j + 1) * 31;
-      pos.set(n.id, {x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r, node: n, color: MAP_COLORS[region] || '#bac7b5'});
-    });
-  });
-  return {all, pos};
+function mapGraph() {
+  const nodes = data.items.filter(i => mapKinds.has(i.type)).map(i => ({id: i.id, kind: i.type, title: i.title, region: i.region, rec: i}));
+  const ids = new Set(nodes.map(n => n.id)), edges = [], seen = new Set();
+  for (const i of data.items) for (const t of i.related) {
+    const k = [i.id, t].sort().join('|');
+    if (i.id !== t && ids.has(i.id) && ids.has(t) && !seen.has(k)) { seen.add(k); edges.push({a: i.id, b: t, kind: 'link'}); }
+  }
+  if (mapKinds.has('note')) for (const n of data.notes) if (n.itemId && ids.has(n.itemId)) {
+    nodes.push({id: 'note:' + n.id, kind: 'note', title: n.title || 'Untitled note', rec: n});
+    edges.push({a: 'note:' + n.id, b: n.itemId, kind: 'note'});
+  }
+  return {nodes, edges};
+}
+
+// Small force simulation: linked items pull together, everything else gently spreads out.
+// Starting points come from each id, so the same data always gives the same picture.
+function mapLayout(g) {
+  const sig = g.nodes.map(n => n.id).join(',') + '|' + g.edges.map(e => e.a + '-' + e.b).join(',');
+  if (mapCache?.sig === sig) return mapCache.pos;
+  const hash = s => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+  const regionAngle = Object.fromEntries(REGIONS.map((r, k) => [r.id, k / REGIONS.length * 2 * Math.PI]));
+  const P = new Map(g.nodes.map((n, k) => {
+    const a = (n.region in regionAngle ? regionAngle[n.region] : hash(n.id) % 628 / 100) + (hash(n.id) % 100) / 160;
+    const r = 120 + hash(n.id + 'r') % 160;
+    return [n.id, {x: Math.cos(a) * r, y: Math.sin(a) * r, vx: 0, vy: 0, n}];
+  }));
+  const pts = [...P.values()], deg = new Map();
+  for (const e of g.edges) { deg.set(e.a, (deg.get(e.a) || 0) + 1); deg.set(e.b, (deg.get(e.b) || 0) + 1); }
+  for (let step = 0; step < 320; step++) {
+    const cool = 1 - step / 320;
+    for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) {
+      const p = pts[i], q = pts[j];
+      let dx = p.x - q.x, dy = p.y - q.y, d2 = dx * dx + dy * dy || .01;
+      if (d2 > 160000) continue;
+      const f = 4200 / d2, d = Math.sqrt(d2);
+      dx /= d; dy /= d;
+      p.vx += dx * f; p.vy += dy * f; q.vx -= dx * f; q.vy -= dy * f;
+    }
+    for (const e of g.edges) {
+      const p = P.get(e.a), q = P.get(e.b), want = e.kind === 'note' ? 60 : 125;
+      const dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy) || 1, f = (d - want) * .045;
+      p.vx += dx / d * f; p.vy += dy / d * f; q.vx -= dx / d * f; q.vy -= dy / d * f;
+    }
+    for (const p of pts) {
+      const lonely = !deg.get(p.n.id), a = regionAngle[p.n.region];
+      // Unlinked items drift towards their area so the map isn't a random scatter.
+      if (lonely && a !== undefined) { p.vx += (Math.cos(a) * 260 - p.x) * .006; p.vy += (Math.sin(a) * 200 - p.y) * .006; }
+      p.vx -= p.x * .004; p.vy -= p.y * .004;
+      p.x += Math.max(-30, Math.min(30, p.vx)) * cool; p.y += Math.max(-30, Math.min(30, p.vy)) * cool;
+      p.vx *= .55; p.vy *= .55;
+    }
+  }
+  const pos = new Map(pts.map(p => [p.n.id, {x: p.x, y: p.y}]));
+  mapCache = {sig, pos};
+  return pos;
+}
+
+function neighbours(g, id, hops) {
+  const out = new Set([id]);
+  let frontier = [id];
+  for (let h = 0; h < hops; h++) {
+    const next = [];
+    for (const e of g.edges) for (const [x, y] of [[e.a, e.b], [e.b, e.a]]) if (frontier.includes(x) && !out.has(y)) { out.add(y); next.push(y); }
+    frontier = next;
+  }
+  return out;
 }
 
 function renderMap() {
-  const {all, pos} = mapLayout(), seen = new Set();
-  let edges = '', nodes = '', fake = '';
-  for (const n of all) {
-    const a = pos.get(n.id);
-    for (const id of n.related) {
-      const b = pos.get(id), key = [id, n.id].sort().join('|');
-      if (!b || seen.has(key) || id === n.id) continue;
-      seen.add(key);
-      edges += `<path d="M${a.x} ${a.y} Q${(a.x + b.x) / 2} ${(a.y + b.y) / 2 - 22} ${b.x} ${b.y}" fill="none" stroke="#b6c9b7" stroke-opacity=".5" stroke-width="1.6"/>`;
-    }
-    // 0.5 look kept for now: faint lines between nearby items of the same area. Removed in the new Map.
-    for (const b of pos.values()) {
-      if (b.node.id <= n.id || b.node.region !== n.region) continue;
-      if (Math.hypot(a.x - b.x, a.y - b.y) < 135) fake += `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${a.color}" stroke-opacity=".13" stroke-width="1"/>`;
-    }
-  }
-  for (const a of pos.values()) {
-    const n = a.node, chosen = n.id === selected;
-    nodes += `<g class="node" role="button" tabindex="0" data-map-node="${esc(n.id)}" aria-label="${esc(n.title)}"><circle cx="${a.x}" cy="${a.y}" r="${chosen ? 24 : 17}" fill="${a.color}" fill-opacity="${chosen ? '.21' : '.06'}"/><circle class="core" cx="${a.x}" cy="${a.y}" r="${chosen ? 10 : n.type === 'interest' ? 6 : 8}" fill="${a.color}" stroke="${chosen ? '#f5fff5' : 'none'}"/><text x="${a.x + 14}" y="${a.y + 4}">${esc(n.title.length > 31 ? n.title.slice(0, 30) + '…' : n.title)}</text></g>`;
-  }
-  const current = itemBy(selected);
-  $('#content').innerHTML = `<div class="a05-header"><div><div class="eyebrow">ATLAS / CONNECTED VIEW</div><h1 style="font:normal 38px Georgia,serif;margin:7px 0 12px">Your neural map.</h1></div><button data-new="interest">+ New node</button></div><div class="a05-mapbar"><input id="a05-find" placeholder="Find a node…" aria-label="Find a node" value="${esc(mapSearch)}"><select id="a05-kind" aria-label="Show"><option value="all">All connections</option><option value="project" ${mapFilter === 'project' ? 'selected' : ''}>Projects & ideas</option><option value="interest" ${mapFilter === 'interest' ? 'selected' : ''}>Interests</option></select><span class="muted tiny">${all.length} nodes · ${seen.size} connections</span></div><div class="a05-stage"><div class="mapbox a05-graph" id="mapbox"><svg id="mapSvg" viewBox="0 0 ${MAP_W} ${MAP_H}" aria-label="Interactive graph of projects and interests"><g id="world">${fake}${edges}${nodes}</g></svg><div class="legend">Drag to pan · Scroll to zoom · Click any node</div><div class="maptools"><button data-zoom="out" aria-label="Zoom out">−</button><button data-zoom="reset">Reset</button><button data-zoom="in" aria-label="Zoom in">+</button></div></div><aside class="panel inspector a05-inspector">${current ? inspector(current) : '<h2>Select a node</h2><p class="muted">Explore its relationships and notes.</p>'}</aside></div>`;
-  $('#a05-find').oninput = e => {
+  const g = mapGraph(), pos = mapLayout(g), q = mapSearch.trim().toLowerCase();
+  if (selected && !g.nodes.some(n => n.id === selected)) selected = '';
+  const sel = g.nodes.find(n => n.id === selected), near = sel ? neighbours(g, sel.id, mapFocus ? 2 : 1) : null;
+  const xs = [...pos.values()].map(p => p.x), ys = [...pos.values()].map(p => p.y);
+  const pad = 90, minX = Math.min(-200, ...xs) - pad, minY = Math.min(-160, ...ys) - pad, w = Math.max(400, ...xs) - minX + pad + 60, h = Math.max(320, ...ys) - minY + pad;
+  const color = k => `var(--n-${k})`;
+  const counts = Object.fromEntries(NODE_KINDS.map(([k]) => [k, k === 'note' ? data.notes.filter(n => n.itemId && itemBy(n.itemId)).length : data.items.filter(i => i.type === k).length]));
+  const edges = g.edges.map(e => {
+    const a = pos.get(e.a), b = pos.get(e.b), hot = sel && (e.a === sel.id || e.b === sel.id);
+    const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, bend = .12, cx = mx - (b.y - a.y) * bend, cy = my + (b.x - a.x) * bend;
+    return `<path class="edge ${e.kind === 'note' ? 'note' : ''} ${hot ? 'hot' : ''}" d="M${a.x.toFixed(1)} ${a.y.toFixed(1)} Q${cx.toFixed(1)} ${cy.toFixed(1)} ${b.x.toFixed(1)} ${b.y.toFixed(1)}"/>`;
+  }).join('');
+  const nodes = g.nodes.map(n => {
+    const p = pos.get(n.id), isSel = n.id === selected, deg = g.edges.filter(e => e.a === n.id || e.b === n.id).length;
+    const r = n.kind === 'note' ? 4 : n.kind === 'interest' ? 5.5 : 6.5 + Math.min(4, deg);
+    const dim = (q && !n.title.toLowerCase().includes(q)) || (near && !near.has(n.id) && mapFocus);
+    const faded = n.rec.status && ['Paused', 'Abandoned', 'Completed'].includes(n.rec.status);
+    return `<g class="node ${n.kind} ${isSel ? 'sel' : ''} ${dim ? 'dim' : ''}" data-map-node="${esc(n.id)}" tabindex="0" role="button" aria-label="${esc(n.title)}" opacity="${faded && !isSel ? .6 : 1}">${isSel ? `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r + 16}" fill="${color(n.kind)}" opacity=".16"/>` : ''}<circle class="core" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r}" fill="${color(n.kind)}" ${isSel ? 'stroke="var(--ink)" stroke-width="1.5"' : ''}/><text x="${(p.x + r + 6).toFixed(1)}" y="${(p.y + 4).toFixed(1)}">${esc(n.title.length > 34 ? n.title.slice(0, 33) + '…' : n.title)}</text></g>`;
+  }).join('');
+  const recent = [...data.items].sort(byNewest('updatedAt')).slice(0, 5);
+  const others = sel && sel.kind !== 'note' ? data.items.filter(i => i.id !== sel.id && !sel.rec.related.includes(i.id) && !i.related.includes(sel.id)) : [];
+  $('#page').innerHTML = `<div class="map-page"><aside class="map-side"><div><label class="kicker" for="mapFind">Find a node</label><input id="mapFind" placeholder="Search the map…" value="${esc(mapSearch)}" style="margin-top:8px"></div>`
+    + `<div><div class="kicker">In the map</div><div class="map-kinds">${NODE_KINDS.map(([k, l]) => `<button data-map-kind="${k}" class="${mapKinds.has(k) ? '' : 'off'}" aria-pressed="${mapKinds.has(k)}"><span class="dot" style="background:${color(k)}"></span>${l}<span class="n">${counts[k]}</span></button>`).join('')}</div></div>`
+    + `<div><div class="kicker">Recently updated</div><div class="map-recent">${recent.map(i => `<div><button class="quiet" style="padding:0;min-height:0" data-map-node="${esc(i.id)}">${esc(i.title)}</button> <span class="faint">· ${esc(ago(i.updatedAt))}</span></div>`).join('') || '<div class="muted">Nothing yet.</div>'}</div></div>`
+    + `<p class="tiny muted" style="margin-top:auto">Lines only appear where you linked two items yourself, or attached a note to one.</p></aside>`
+    + `<div class="map-stage"><svg id="mapSvg" viewBox="${minX.toFixed(0)} ${minY.toFixed(0)} ${w.toFixed(0)} ${h.toFixed(0)}" role="group" aria-label="Map of your projects, interests and how they connect"><g id="world">${edges}${nodes}</g></svg>`
+    + (g.nodes.length ? '' : '<div class="map-empty">Your map fills in as you add projects and interests and link them together.</div>')
+    + `<div class="map-tools"><button data-zoom="out" aria-label="Zoom out">−</button><button data-zoom="reset" aria-label="Fit to screen" title="Fit to screen">⤢</button><button data-zoom="in" aria-label="Zoom in">+</button></div>`
+    + (sel && sel.kind !== 'note' ? `<form class="map-link" id="mapLink"><label for="mapLinkTo" class="muted" style="white-space:nowrap">Link ${esc(sel.title.length > 22 ? sel.title.slice(0, 21) + '…' : sel.title)} to</label><input id="mapLinkTo" list="mapLinkList" placeholder="a project, idea or interest…" autocomplete="off"><datalist id="mapLinkList">${others.map(i => `<option value="${esc(i.title)}">`).join('')}</datalist><button class="primary">Link</button></form>` : '')
+    + `</div><aside class="map-inspect" aria-live="polite">${sel ? mapInspector(sel, g) : '<div class="kicker">Nothing selected</div><p class="muted">Click a node to see what it’s connected to. Drag to move around, scroll to zoom.</p>'}</aside></div>`;
+  $('#mapFind').oninput = e => {
     mapSearch = e.target.value;
     const at = e.target.selectionStart;
     renderMap();
-    $('#a05-find').focus();
-    $('#a05-find').setSelectionRange(at, at);
+    $('#mapFind').focus();
+    $('#mapFind').setSelectionRange(at, at);
   };
-  $('#a05-kind').onchange = e => { mapFilter = e.target.value; renderMap(); };
+  $('#mapFind').onkeydown = e => {
+    if (e.key !== 'Enter') return;
+    const hit = g.nodes.find(n => n.title.toLowerCase().includes(mapSearch.trim().toLowerCase()));
+    if (hit) selectMapNode(hit.id);
+  };
+  const link = $('#mapLink');
+  if (link) link.onsubmit = e => {
+    e.preventDefault();
+    const name = $('#mapLinkTo').value.trim().toLowerCase(), target = data.items.find(i => i.id !== sel.id && i.title.toLowerCase() === name);
+    if (!target) return toast('Pick a project, idea or interest from the list.');
+    sel.rec.related = [...new Set([...sel.rec.related, target.id])];
+    sel.rec.updatedAt = today();
+    save();
+    toast(`Linked ${sel.title} and ${target.title}.`);
+  };
   bindMapGestures();
   updateMapTransform();
 }
 
+function mapInspector(n, g) {
+  if (n.kind === 'note') {
+    const item = itemBy(n.rec.itemId);
+    return `<div class="kicker">Note</div><h2>${esc(n.title)}</h2><p class="muted" style="white-space:pre-wrap;margin:0">${esc(n.rec.body.slice(0, 400))}</p>${item ? `<div class="rel"><button data-map-node="${esc(item.id)}">${esc(item.title)}</button><span class="muted tiny">attached to</span></div>` : ''}<button data-note-edit="${esc(n.rec.id)}">Edit note</button>`;
+  }
+  const i = n.rec, last = lastActivity(i);
+  const linked = relatedOf(i), notes = data.notes.filter(x => x.itemId === i.id);
+  return `<div class="kicker">${esc(i.type)} · ${esc(regionOf(i).name)}</div><h2>${esc(i.title)}</h2><div class="row">${chip(i.status)}<span class="muted tiny">${esc(last.what)} · ${esc(ago(last.at))}</span></div>`
+    + (i.next ? `<div style="padding:10px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)"><div class="kicker">Next</div><div style="margin-top:3px">${esc(i.next)}</div></div>` : '')
+    + `<div class="kicker" style="margin-top:6px">Connected to</div>${linked.map(x => `<div class="rel"><button data-map-node="${esc(x.id)}">${esc(x.title)}</button><button class="quiet tiny" data-map-unlink="${esc(x.id)}" aria-label="Remove link to ${esc(x.title)}" title="Remove link">×</button></div>`).join('') || '<p class="muted tiny" style="margin:0">No links yet. Use the bar under the map to add one.</p>'}`
+    + (notes.length ? `<div class="kicker" style="margin-top:6px">Notes (${notes.length})</div>${notes.slice(0, 5).map(x => `<div class="rel"><button data-note-edit="${esc(x.id)}">${esc(x.title || 'Untitled note')}</button></div>`).join('')}` : '')
+    + `<div class="row" style="margin-top:8px"><button class="primary" data-open="${esc(i.id)}">Open page →</button><button data-map-focus aria-pressed="${mapFocus}">${mapFocus ? 'Show everything' : 'Focus on this'}</button></div>`;
+}
+
 function updateMapTransform() {
-  $('#world')?.setAttribute('transform', `translate(${mapPan.x} ${mapPan.y}) translate(${MAP_W / 2} ${MAP_H / 2}) scale(${mapZoom}) translate(${-MAP_W / 2} ${-MAP_H / 2})`);
+  $('#world')?.setAttribute('transform', `translate(${mapPan.x} ${mapPan.y}) scale(${mapZoom})`);
 }
 function selectMapNode(id) {
   selected = id;
@@ -344,7 +778,12 @@ function selectMapNode(id) {
 }
 function bindMapGestures() {
   const svg = $('#mapSvg');
+  if (!svg) return;
   let drag = null;
+  const scale = () => {
+    const b = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal;
+    return Math.min(b.width / vb.width, b.height / vb.height) || 1;
+  };
   svg.addEventListener('pointerdown', e => {
     if (e.target.closest('[data-map-node]')) return;
     drag = {x: e.clientX, y: e.clientY, px: mapPan.x, py: mapPan.y};
@@ -352,8 +791,8 @@ function bindMapGestures() {
   });
   svg.addEventListener('pointermove', e => {
     if (!drag) return;
-    const b = svg.getBoundingClientRect(), scale = Math.min(b.width / MAP_W, b.height / MAP_H);
-    mapPan = {x: drag.px + (e.clientX - drag.x) / scale, y: drag.py + (e.clientY - drag.y) / scale};
+    const s = scale();
+    mapPan = {x: drag.px + (e.clientX - drag.x) / s, y: drag.py + (e.clientY - drag.y) / s};
     updateMapTransform();
   });
   for (const n of ['pointerup', 'pointercancel']) svg.addEventListener(n, () => drag = null);
@@ -363,9 +802,9 @@ function bindMapGestures() {
     pt.x = e.clientX;
     pt.y = e.clientY;
     const at = pt.matrixTransform(svg.getScreenCTM().inverse()), old = mapZoom;
-    mapZoom = Math.min(3.5, Math.max(.55, mapZoom * (e.deltaY < 0 ? 1.09 : .92)));
+    mapZoom = Math.min(3.5, Math.max(.4, mapZoom * (e.deltaY < 0 ? 1.09 : .92)));
     const r = mapZoom / old;
-    mapPan = {x: at.x - MAP_W / 2 - r * (at.x - MAP_W / 2 - mapPan.x), y: at.y - MAP_H / 2 - r * (at.y - MAP_H / 2 - mapPan.y)};
+    mapPan = {x: at.x - r * (at.x - mapPan.x), y: at.y - r * (at.y - mapPan.y)};
     updateMapTransform();
   }, {passive: false});
   svg.addEventListener('keydown', e => {
@@ -380,7 +819,7 @@ function bindMapGestures() {
 function renderItems(type) {
   const all = data.items.filter(i => type === 'project' ? i.type !== 'interest' : i.type === 'interest'),
     items = all.filter(i => filter === 'All' || i.status === filter);
-  $('#content').innerHTML = head(type === 'project' ? 'Your projects' : 'Your interests', type === 'project' ? 'Keep track of what you are building, exploring or leaving behind.' : 'A space for things you enjoy, without turning them into work.', `<button class="primary" data-new="${type}">＋ ${type === 'project' ? 'Project' : 'Interest'}</button>`)
+  $('#page').innerHTML = head(type === 'project' ? 'Your projects' : 'Your interests', type === 'project' ? 'Keep track of what you are building, exploring or leaving behind.' : 'A space for things you enjoy, without turning them into work.', `<button class="primary" data-new="${type}">＋ ${type === 'project' ? 'Project' : 'Interest'}</button>`)
     + `<div class="filters">${['All', ...new Set(all.map(i => i.status))].map(s => `<button data-filter="${esc(s)}" class="${filter === s ? 'selected' : ''}">${esc(s)}</button>`).join('')}</div><div class="cards">${items.map(itemCard).join('')}</div>${!items.length ? '<div class="empty">Nothing here yet.</div>' : ''}`;
 }
 
@@ -390,7 +829,7 @@ function renderDetail() {
   const notes = data.notes.filter(n => n.itemId === i.id).sort(byNewest('updatedAt')),
     events = data.events.filter(e => e.itemId === i.id).sort(byNewest('date')),
     related = relatedOf(i), back = i.type === 'interest' ? 'interests' : 'projects';
-  $('#content').innerHTML = `<div class="project-page"><div class="crumb"><button class="quiet" data-nav="${back}">${i.type === 'interest' ? 'Interests' : 'Projects'}</button><span>/</span><span>${esc(i.title)}</span></div><header class="project-header"><div class="row between"><span class="eyebrow">${esc(regionOf(i).name)} / ${esc(i.type)}</span><div class="row"><button data-locate="${esc(i.id)}">View on map</button><button data-edit="${esc(i.id)}">Edit details</button></div></div><h1 class="project-title">${esc(i.title)}</h1><div class="row">${chip(i.status)}<span class="tiny muted">Updated ${esc(i.updatedAt.slice(0, 10))}</span></div></header>`
+  $('#page').innerHTML = `<div class="project-page"><div class="crumb"><button class="quiet" data-nav="${back}">${i.type === 'interest' ? 'Interests' : 'Projects'}</button><span>/</span><span>${esc(i.title)}</span></div><header class="project-header"><div class="row between"><span class="eyebrow">${esc(regionOf(i).name)} / ${esc(i.type)}</span><div class="row"><button data-locate="${esc(i.id)}">View on map</button><button data-edit="${esc(i.id)}">Edit details</button></div></div><h1 class="project-title">${esc(i.title)}</h1><div class="row">${chip(i.status)}<span class="tiny muted">Updated ${esc(i.updatedAt.slice(0, 10))}</span></div></header>`
     + `<div class="project-columns"><div class="project-body"><section class="project-section"><div class="row between section-head"><h2>Overview</h2><button class="quiet" data-edit="${esc(i.id)}">Edit</button></div><textarea class="inline-body" data-inline-item="${esc(i.id)}" data-field="description" placeholder="Write an overview…" aria-label="Project overview">${esc(i.description)}</textarea></section>`
     + `<section class="project-section"><div class="row between section-head"><h2>Notes <span class="muted tiny">${notes.length}</span></h2><button class="primary" data-note-new="${esc(i.id)}">+ New note</button></div>${notes.map(n => `<div class="project-note"><div class="row between"><input class="inline-title" data-inline-note="${esc(n.id)}" data-field="title" aria-label="Note title" value="${esc(n.title)}"><button class="quiet" data-note-edit="${esc(n.id)}" aria-label="Edit note">⋯</button></div><textarea class="inline-body" data-inline-note="${esc(n.id)}" data-field="body" aria-label="Note body">${esc(n.body)}</textarea><div class="tiny muted" style="margin-top:8px">${esc(String(n.updatedAt || n.createdAt || '').slice(0, 10))}</div></div>`).join('') || '<div class="empty">No notes yet. Use this space for research, rough thoughts and plans.</div>'}</section>`
     + `<section class="project-section"><div class="row between section-head"><h2>Decisions & updates</h2><button data-event-new="${esc(i.id)}">+ Add update</button></div>${events.map(e => `<div class="project-note"><div class="tiny muted">${esc(e.date)} · ${esc(e.kind)}</div><div class="row between"><h3>${esc(e.title)}</h3><button class="quiet" data-event-edit="${esc(e.id)}">Edit</button></div><p class="project-text">${esc(e.body)}</p></div>`).join('') || '<div class="empty">No updates recorded.</div>'}</section></div>`
@@ -399,15 +838,15 @@ function renderDetail() {
 
 function renderNotes() {
   const notes = [...data.notes].sort(byNewest('updatedAt'));
-  $('#content').innerHTML = head('Your notebook', 'Write anything, or attach it to a place on your map.', '<button class="primary" data-note-new="">＋ Note</button>') + `<div class="notegrid">${notes.map(noteCard).join('')}</div>${!notes.length ? '<div class="empty">Your notebook is empty.</div>' : ''}`;
+  $('#page').innerHTML = head('Your notebook', 'Write anything, or attach it to a place on your map.', '<button class="primary" data-note-new="">＋ Note</button>') + `<div class="notegrid">${notes.map(noteCard).join('')}</div>${!notes.length ? '<div class="empty">Your notebook is empty.</div>' : ''}`;
 }
 
 function renderSticky() {
   const all = stickies(), active = all.filter(n => !n.archived),
     visible = filter === 'Archived' ? all.filter(n => n.archived) : filter === 'Open' ? active.filter(n => !n.tasks.length || n.tasks.some(t => !t.done)) : active;
-  $('#content').innerHTML = head('Sticky notes', '', '<button class="primary" data-sticky-new>＋ New note</button>')
+  $('#page').innerHTML = head('Sticky notes', '', '<button class="primary" data-sticky-new>＋ New note</button>')
     + `<div class="sticky-toolbar"><button class="${filter !== 'Archived' ? 'active' : ''}" data-sticky-filter="All">Board</button><button class="${filter === 'Archived' ? 'active' : ''}" data-sticky-filter="Archived">Archived</button><span class="muted tiny">Saved as you type</span></div><div class="sticky-board">`
-    + visible.map(n => `<article class="sticky" data-paper="${esc(n.id)}" style="--paper:${PAPER[n.color] || PAPER.yellow}"><div class="sticky-top"><button class="drag-paper" aria-label="Drag note to reorder" title="Drag to reorder">⠿</button><div class="paper-colors">${Object.entries(PAPER).map(([c, v]) => `<button title="${c}" aria-label="${c} paper" data-paper-color="${c}" style="--swatch:${v}" class="${n.color === c ? 'chosen' : ''}"></button>`).join('')}</div><button data-sticky-archive="${esc(n.id)}" title="${n.archived ? 'Restore' : 'Archive'}">${n.archived ? 'Restore' : '×'}</button></div><input class="paper-title" aria-label="Note title" data-paper-field="title" value="${esc(n.title)}" placeholder="Title (optional)"><textarea class="paper-body" aria-label="Note text" data-paper-field="body" placeholder="Write something…" rows="4">${esc(n.body)}</textarea><div class="paper-tasks">${n.tasks.map((t, j) => `<div class="sticky-task"><input type="checkbox" aria-label="Complete task" data-paper-check="${j}" ${t.done ? 'checked' : ''}><input class="paper-task ${t.done ? 'done' : ''}" aria-label="Task" data-paper-task="${j}" value="${esc(t.text)}"><button data-paper-remove="${j}" aria-label="Remove task">×</button></div>`).join('')}</div><button class="paper-add" data-paper-add>＋ Checklist item</button><div class="sticky-foot">${itemOpts(n.itemId)}<button data-paper-delete title="Delete note">Delete</button></div></article>`).join('')
+    + visible.map(n => `<article class="sticky" data-paper="${esc(n.id)}" style="--paper:var(--paper-${PAPER[n.color] ? n.color : 'yellow'})"><div class="sticky-top"><button class="drag-paper" aria-label="Drag note to reorder" title="Drag to reorder">⠿</button><div class="paper-colors">${Object.entries(PAPER).map(([c, v]) => `<button title="${c}" aria-label="${c} paper" data-paper-color="${c}" style="--swatch:${v}" class="${n.color === c ? 'chosen' : ''}"></button>`).join('')}</div><button data-sticky-archive="${esc(n.id)}" title="${n.archived ? 'Restore' : 'Archive'}">${n.archived ? 'Restore' : '×'}</button></div><input class="paper-title" aria-label="Note title" data-paper-field="title" value="${esc(n.title)}" placeholder="Title (optional)"><textarea class="paper-body" aria-label="Note text" data-paper-field="body" placeholder="Write something…" rows="4">${esc(n.body)}</textarea><div class="paper-tasks">${n.tasks.map((t, j) => `<div class="sticky-task"><input type="checkbox" aria-label="Complete task" data-paper-check="${j}" ${t.done ? 'checked' : ''}><input class="paper-task ${t.done ? 'done' : ''}" aria-label="Task" data-paper-task="${j}" value="${esc(t.text)}"><button data-paper-remove="${j}" aria-label="Remove task">×</button></div>`).join('')}</div><button class="paper-add" data-paper-add>＋ Checklist item</button><div class="sticky-foot">${itemOpts(n.itemId)}<button data-paper-delete title="Delete note">Delete</button></div></article>`).join('')
     + `${filter !== 'Archived' ? '<button class="sticky-empty" data-sticky-new aria-label="New sticky note">＋</button>' : ''}</div>`;
   $$('.paper-body').forEach(fitPaper);
 }
@@ -418,7 +857,7 @@ function fitPaper(el) {
 
 function renderDirection() {
   const active = data.items.filter(i => ['Active', 'Improving', 'Researching', 'Exploring'].includes(i.status));
-  $('#content').innerHTML = head('Where you are heading', 'Your latest considered direction, not a productivity score.', '<button class="primary" id="editDirection">Edit direction</button>')
+  $('#page').innerHTML = head('Where you are heading', 'Your latest considered direction, not a productivity score.', '<button class="primary" id="editDirection">Edit direction</button>')
     + `<div class="panel stack" style="margin-bottom:14px"><div class="eyebrow">Current interpretation · ${esc(data.direction.updatedAt.slice(0, 10))}</div><h2>What is emerging</h2><p class="direction-text">${esc(data.direction.summary || 'No direction recorded yet.')}</p><div class="divider"></div><div class="smallheading">What to explore next</div><p class="direction-text muted">${esc(data.direction.next || 'No next direction recorded.')}</p></div>`
     + `<div class="panel stack"><div class="eyebrow">Current workspace activity · based on recorded statuses</div>${REGIONS.map(r => {
       const n = active.filter(i => i.region === r.id).length;
@@ -427,12 +866,14 @@ function renderDirection() {
 }
 
 function renderMail() {
-  $('#content').innerHTML = head('Mail', 'A single entry point for your accounts. A real unified inbox is the next integration stage.')
-    + `<div class="a05-columns"><section class="a05-card"><div class="a05-kicker">Open your mail</div><h2>Your accounts</h2><div class="a05-mail">${extLink('Gmail — open inbox', 'https://mail.google.com/')}${extLink('Outlook — open inbox', 'https://outlook.live.com/mail/')}</div><p class="a05-info">Atlas does not request or store your passwords. Both links go to the official websites.</p></section><section class="a05-card"><div class="a05-kicker">Coming later</div><h2>One inbox, several accounts</h2><p class="muted">A combined view of Gmail and Outlook will need OAuth account connections, account switching, and a permission-based mail synchronisation layer. Your personal workspace remains local.</p></section></div>`;
+  const accounts = data.settings.mail;
+  $('#page').innerHTML = head('Mail', 'Your email accounts in one place. Each opens that inbox in your browser.', '<button data-nav="appearance">Edit accounts</button>')
+    + `<div class="columns"><section class="card"><div class="kicker">Your accounts</div><div class="linkrows" style="margin-top:6px">${accounts.map(a => safeLink(a.url) ? `<a href="${esc(safeLink(a.url))}" target="_blank" rel="noopener noreferrer"><span>${esc(a.name)}</span><span class="muted">Open ↗</span></a>` : `<a href="#" data-nav="appearance"><span>${esc(a.name)}</span><span class="muted">Add a web address</span></a>`).join('') || '<p class="muted">No accounts yet.</p>'}</div><p class="info">Atlas never asks for or stores your email passwords. These links go to the official websites.</p></section>`
+    + `<section class="card"><div class="kicker">Not built yet</div><h2 style="margin:6px 0 8px">Messages inside Atlas</h2><p class="muted" style="margin:0">Showing your emails here needs a secure sign-in to Google and Microsoft. That is being researched and will only be switched on once it works and has been tested. Your workspace stays on this Mac either way.</p></section></div>`;
 }
 
 function renderBookmarks() {
-  $('#content').innerHTML = head('Bookmarks', 'Keep useful websites and pin your everyday links.', '<button class="primary" data-extra-new="bookmarks">+ Add bookmark</button>')
+  $('#page').innerHTML = head('Bookmarks', 'Keep useful websites and pin your everyday links.', '<button class="primary" data-extra-new="bookmarks">+ Add bookmark</button>')
     + `<div class="extra-list">${data.bookmarks.map(n => `<article class="extra-row"><div><h3>${esc(n.title)}</h3><p class="muted">${esc(n.category || 'General')}</p><p>${esc(n.body || '')}</p></div><div class="row">${extLink('Open', n.url)}<button data-extra-edit="bookmarks:${esc(n.id)}">Edit</button></div></article>`).join('') || '<p class="muted">Nothing saved yet. Add your first entry.</p>'}</div>`;
 }
 
@@ -443,8 +884,8 @@ function renderLibrary() {
     if (!groups.has(cat)) groups.set(cat, []);
     groups.get(cat).push(n);
   }
-  $('#content').innerHTML = head('Your library', 'Organise books by subject and see what you are reading.', '<button class="primary" data-extra-new="library">+ Add book</button>')
-    + (data.library.length ? [...groups].sort((a, b) => a[0].localeCompare(b[0])).map(([cat, list]) => `<section class="a05-topic"><h3>${esc(cat)} <span class="tiny muted">${list.length}</span></h3><div class="extra-list">${list.map(n => `<article class="extra-row"><div><h3>${esc(n.title)}</h3><p class="muted">${esc(n.author || '')} · ${esc(n.status || 'To read')}</p><p>${esc(n.body || '')}</p></div><div class="row"><button data-book-topic="${esc(n.id)}">Topic</button><button data-extra-edit="library:${esc(n.id)}">Edit</button></div></article>`).join('')}</div></section>`).join('') : '<div class="empty">Your books will appear here.</div>');
+  $('#page').innerHTML = head('Your library', 'Organise books by subject and see what you are reading.', '<button class="primary" data-extra-new="library">+ Add book</button>')
+    + (data.library.length ? [...groups].sort((a, b) => a[0].localeCompare(b[0])).map(([cat, list]) => `<section class="topic"><h3>${esc(cat)} <span class="tiny muted">${list.length}</span></h3><div class="extra-list">${list.map(n => `<article class="extra-row"><div><h3>${esc(n.title)}</h3><p class="muted">${esc(n.author || '')} · ${esc(n.status || 'To read')}</p><p>${esc(n.body || '')}</p></div><div class="row"><button data-book-topic="${esc(n.id)}">Topic</button><button data-extra-edit="library:${esc(n.id)}">Edit</button></div></article>`).join('')}</div></section>`).join('') : '<div class="empty">Your books will appear here.</div>');
 }
 function editBookTopic(id) {
   const book = data.library.find(x => x.id === id);
@@ -457,13 +898,13 @@ function editBookTopic(id) {
 }
 
 function renderMedia() {
-  $('#content').innerHTML = head('Your watchlist', 'Shows you have watched and where to pick up again.', '<button class="primary" data-media-new>+ Add show</button>')
+  $('#page').innerHTML = head('Your watchlist', 'Shows you have watched and where to pick up again.', '<button class="primary" data-media-new>+ Add show</button>')
     + `<div class="extra-list">${data.media.map(n => `<article class="extra-row"><div><h3>${esc(n.title)}</h3><p class="muted">${esc(n.status)}</p><p>${esc(n.body || '')}</p></div><button data-media-edit="${esc(n.id)}">Edit</button></article>`).join('')}</div>`;
 }
 
 function renderChess() {
   const name = data.chessUser || '';
-  $('#content').innerHTML = head('Chess', 'Your Chess.com profile and public ratings.') + `<div class="panel"><label>Chess.com username <input id="chess-user" value="${esc(name)}"></label><button id="chess-refresh">Refresh ratings</button><p id="chess-result" class="muted">Refresh to retrieve public statistics.</p><a href="https://www.chess.com/member/${encodeURIComponent(name)}" target="_blank" rel="noopener">Open profile ↗</a></div>`;
+  $('#page').innerHTML = head('Chess', 'Your Chess.com profile and public ratings.') + `<div class="panel"><label>Chess.com username <input id="chess-user" value="${esc(name)}"></label><button id="chess-refresh">Refresh ratings</button><p id="chess-result" class="muted">Refresh to retrieve public statistics.</p><a href="https://www.chess.com/member/${encodeURIComponent(name)}" target="_blank" rel="noopener">Open profile ↗</a></div>`;
   $('#chess-refresh').onclick = async () => {
     const n = $('#chess-user').value.trim();
     if (!/^[\w-]{1,40}$/.test(n)) return toast('Invalid username');
@@ -485,44 +926,56 @@ function renderChess() {
   };
 }
 
-const THEMES = {Paper: ['#f5f2eb', '#292824', '#3455ac'], Midnight: ['#24262b', '#eeece7', '#a9baff'], Forest: ['#dfe8dc', '#263b2d', '#52735a'], Sand: ['#eadfce', '#45382d', '#995e3e'], Mono: ['#fafafa', '#222222', '#626262']};
-function readAppearance() {
-  try { return JSON.parse(localStorage.getItem('atlas.appearance') || '{}'); } catch { return {}; }
+/* Theme: light, dark, or follow the Mac's setting. Saved with the workspace. */
+const systemDark = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
+function applyTheme() {
+  const t = data.settings.theme, dark = t === 'dark' || (t === 'system' && systemDark?.matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
 }
-function applyAppearance() {
-  const a = readAppearance(), t = THEMES[a.theme] || THEMES.Paper, root = document.documentElement.style;
-  root.setProperty('--extra-bg', t[0]);
-  root.setProperty('--extra-ink', t[1]);
-  root.setProperty('--extra-accent', t[2]);
-  document.body.classList.toggle('custom-theme', !!a.theme && a.theme !== 'Paper');
-  document.body.style.backgroundImage = a.image ? `url(${JSON.stringify(a.image)})` : '';
-  document.body.classList.toggle('has-wallpaper', !!a.image);
-  return a;
+systemDark?.addEventListener?.('change', () => { applyTheme(); if (page === 'map') renderMap(); });
+
+// The wallpaper stays in this window's own storage: images are too large to save with every keystroke.
+function readWallpaper() {
+  try { return JSON.parse(localStorage.getItem('atlas.appearance') || '{}').image || ''; } catch { return ''; }
 }
+function applyWallpaper() {
+  const image = readWallpaper();
+  document.body.style.backgroundImage = image ? `url(${JSON.stringify(image)})` : '';
+  document.body.classList.toggle('has-wallpaper', !!image);
+}
+function storeWallpaper(image) {
+  try {
+    let a = {};
+    try { a = JSON.parse(localStorage.getItem('atlas.appearance') || '{}'); } catch {}
+    if (image) a.image = image; else delete a.image;
+    localStorage.setItem('atlas.appearance', JSON.stringify(a));
+    applyWallpaper();
+  } catch { toast('That image is too large to keep. Try one under 2.5 MB.'); }
+}
+
+const HOME_PARTS = [['mail', 'Mail'], ['todo', 'To do lists'], ['projects', 'Projects in progress'], ['links', 'Quick links'], ['checkups', 'Check up on']];
 function renderAppearance() {
-  const a = applyAppearance();
-  $('#content').innerHTML = head('Make it yours', 'Themes, wallpaper and home widgets.') + `<div class="panel stack"><h2>Theme</h2><div class="row">${Object.keys(THEMES).map(t => `<button data-theme-choice="${t}" style="background:${THEMES[t][0]};color:${THEMES[t][1]}">${t}</button>`).join('')}</div><h2>Wallpaper</h2><input type="file" id="wallpaper" accept="image/png,image/jpeg,image/webp" aria-label="Wallpaper image"><button id="remove-wallpaper">Remove wallpaper</button><h2>Home widgets</h2>${Object.keys(data.widgets).map(k => `<label><input type="checkbox" data-widget="${k}" ${data.widgets[k] ? 'checked' : ''}> ${k === 'links' ? 'Quick links' : k}</label>`).join('')}</div>`;
-  const commit = () => {
-    try {
-      localStorage.setItem('atlas.appearance', JSON.stringify(a));
-      applyAppearance();
-    } catch { toast('Wallpaper too large for local storage'); }
-  };
-  $$('[data-theme-choice]').forEach(b => b.onclick = () => { a.theme = b.dataset.themeChoice; commit(); });
-  $('#remove-wallpaper').onclick = () => { delete a.image; commit(); };
+  const s = data.settings;
+  $('#page').innerHTML = head('Settings', 'Everything here is saved on this Mac with your workspace.')
+    + `<div class="columns"><section class="card stack"><div class="kicker">Theme</div><div class="row" role="radiogroup" aria-label="Theme">${[['system', 'Match my Mac'], ['light', 'Light'], ['dark', 'Dark']].map(([v, l]) => `<button role="radio" aria-checked="${s.theme === v}" class="${s.theme === v ? 'primary' : ''}" data-theme-set="${v}">${l}</button>`).join('')}</div>`
+    + `<div class="divider"></div><label class="kicker" for="greetName">Name in the greeting</label><input id="greetName" value="${esc(s.name)}" placeholder="Leave empty for no name">`
+    + `<div class="divider"></div><div class="kicker">Show on Home</div>${HOME_PARTS.map(([k, l]) => `<label class="row"><input type="checkbox" data-home-part="${k}" ${s.home[k] ? 'checked' : ''}> ${l}</label>`).join('')}`
+    + `<div class="divider"></div><div class="kicker">Wallpaper</div><div class="row"><input type="file" id="wallpaper" accept="image/png,image/jpeg,image/webp" aria-label="Choose a wallpaper image"><button id="removeWallpaper">Remove</button></div></section>`
+    + `<section class="card stack"><div class="kicker">Email accounts</div><p class="muted" style="margin:0">Each account becomes a tab on Home. Give it a name (for example Work or Personal) and the web address of its inbox.</p><div id="mailRows" class="stack">${s.mail.map((m, k) => `<div class="row" data-mail-row="${k}"><input data-mail-field="name" value="${esc(m.name)}" aria-label="Account name" style="flex:1 1 120px"><input data-mail-field="url" value="${esc(m.url)}" placeholder="https://…" aria-label="Inbox web address" style="flex:2 1 220px"><button class="quiet" data-mail-remove="${k}" aria-label="Remove ${esc(m.name)}">Remove</button></div>`).join('')}</div><div class="row"><button data-mail-add>+ Add account</button></div></section></div>`;
+  $('#greetName').oninput = e => { s.name = e.target.value; persist(); };
   $('#wallpaper').onchange = e => {
     const f = e.target.files[0];
     if (!f) return;
     if (f.size > 2500000) return toast('Choose an image under 2.5 MB');
     const reader = new FileReader();
-    reader.onload = () => { a.image = reader.result; commit(); };
+    reader.onload = () => storeWallpaper(reader.result);
     reader.readAsDataURL(f);
   };
-  $$('[data-widget]').forEach(b => b.onchange = () => { data.widgets[b.dataset.widget] = b.checked; persist(); });
+  $('#removeWallpaper').onclick = () => storeWallpaper('');
 }
 
 function renderSync() {
-  $('#content').innerHTML = head('Local data', 'Your workspace never syncs to GitHub.') + `<div class="panel stack"><h2>Backups</h2><p>Export or restore your local workspace. The desktop launcher saves to a local SQLite database automatically.</p><div class="row"><button id="exportData">Export JSON</button><button id="importData">Import JSON</button><input type="file" id="fileInput" accept=".json" hidden></div><button id="copyPrompt">Copy local update instructions</button></div><div class="panel stack"><h2>GitHub — read only</h2><input id="ghUser" placeholder="GitHub username" aria-label="GitHub username" value="${esc(localStorage.getItem('atlas.github.user') || '')}"><button id="repoSync">Read public repositories</button><div id="repoStatus"></div></div>`;
+  $('#page').innerHTML = head('Local data', 'Your workspace never syncs to GitHub.') + `<div class="panel stack"><h2>Backups</h2><p>Export or restore your local workspace. The desktop launcher saves to a local SQLite database automatically.</p><div class="row"><button id="exportData">Export JSON</button><button id="importData">Import JSON</button><input type="file" id="fileInput" accept=".json" hidden></div><button id="copyPrompt">Copy local update instructions</button></div><div class="panel stack"><h2>GitHub — read only</h2><input id="ghUser" placeholder="GitHub username" aria-label="GitHub username" value="${esc(localStorage.getItem('atlas.github.user') || '')}"><button id="repoSync">Read public repositories</button><div id="repoStatus"></div></div>`;
   $('#fileInput').onchange = importJSON;
 }
 
@@ -533,15 +986,16 @@ function renderSearch() {
     papers = stickies().filter(n => match(n.title, n.body, ...n.tasks.map(t => t.text))),
     events = data.events.filter(e => match(e.title, e.body, e.kind, e.date)),
     total = items.length + notes.length + papers.length + events.length;
-  $('#content').innerHTML = head('Search results', `${total} matches`) + `<div class="cards">${items.map(itemCard).join('')}</div>`
+  $('#page').innerHTML = head(`Results for “${esc(query.trim())}”`, `${total} matches`, '<button data-clear-search>Clear search</button>') + `<div class="cards">${items.map(itemCard).join('')}</div>`
     + (notes.length ? '<h2>Notes</h2><div class="notegrid">' + notes.map(noteCard).join('') + '</div>' : '')
-    + (papers.length ? '<h2>Sticky notes</h2>' + papers.map(n => `<button class="home-entry" data-find-paper="${esc(n.id)}">${esc(n.title || n.body.slice(0, 60) || 'Untitled sticky')} ↗</button>`).join('') : '')
-    + (events.length ? '<h2>Decisions & updates</h2>' + events.map(e => `<button class="home-entry" data-event-edit="${esc(e.id)}">${esc(e.title)} ↗</button>`).join('') : '')
+    + (papers.length ? '<h2>Sticky notes</h2>' + papers.map(n => `<button class="listrow quiet" style="width:100%;text-align:left" data-find-paper="${esc(n.id)}">${esc(n.title || n.body.slice(0, 60) || 'Untitled sticky')} ↗</button>`).join('') : '')
+    + (events.length ? '<h2>Decisions & updates</h2>' + events.map(e => `<button class="listrow quiet" style="width:100%;text-align:left" data-event-edit="${esc(e.id)}">${esc(e.title)} ↗</button>`).join('') : '')
     + (!total ? '<div class="empty">No matches.</div>' : '');
 }
 function findPaper(id) {
   const n = stickies().find(x => x.id === id);
   if (!n) return;
+  query = '';
   go('sticky');
   if (n.archived) { filter = 'Archived'; render(); }
   editSticky(n.id);
@@ -676,6 +1130,8 @@ async function importJSON(e) {
     const d = validate(JSON.parse(await file.text()));
     if (confirm(`Replace local workspace with ${d.items.length} places and ${d.notes.length} notes? Export a backup first if needed.`)) {
       data = d;
+      readFailed = false;
+      storageOK = true;
       selected = data.items[0]?.id || '';
       save();
       toast('Workspace imported.');
@@ -730,41 +1186,146 @@ async function syncRepos() {
   }
 }
 
+/* ---------- Check up on, to-do lists ---------- */
+function editCheckup(id) {
+  const c = data.checkups.find(x => x.id === id);
+  if (!c) return;
+  modal('Waiting on', `<div class="formgrid">${field('What', inp('what', c.what, true), true)}${field('From whom', inp('who', c.who))}${field('Tag', inp('tag', c.tag))}${field('Waiting since', `<input name="since" type="date" value="${esc(c.since)}" required>`)}</div>`, f => {
+    const what = String(f.get('what')).trim();
+    if (!what) throw Error('Say what you are waiting for.');
+    Object.assign(c, {what, who: String(f.get('who')).trim(), tag: String(f.get('tag')).trim(), since: String(f.get('since') || c.since)});
+    save();
+  }, () => { data.checkups = data.checkups.filter(x => x.id !== id); save(); });
+}
+function newTodoList() {
+  modal('New list', field('Name', inp('title', '', true)), f => {
+    const title = String(f.get('title')).trim();
+    if (!title) throw Error('Give the list a name.');
+    stickies().unshift({id: uid(), title, body: '', itemId: '', color: Object.keys(PAPER)[stickies().length % 4], tasks: [], archived: false, createdAt: now(), updatedAt: now()});
+    save();
+  });
+}
+
+/* ---------- Command bar (⌘K): search, jump and create from anywhere ---------- */
+let paletteRows = [], paletteAt = 0;
+const ACTIONS = [
+  ['New project', () => editItem(null, 'project')],
+  ['New note', () => editNote()],
+  ['New to-do list', newTodoList],
+  ['New “check up on”', () => { go('home'); setTimeout(() => $('#checkAdd input[name=what]')?.focus(), 0); }],
+  ['New interest', () => editItem(null, 'interest')],
+  ['New bookmark', () => editExtra('bookmarks')],
+  ['New book', () => editExtra('library')]
+];
+function openPalette(text = '') {
+  $('#palette').hidden = false;
+  $('#paletteInput').value = text;
+  fillPalette();
+  $('#paletteInput').focus();
+}
+function closePalette() {
+  $('#palette').hidden = true;
+}
+function fillPalette() {
+  const q = $('#paletteInput').value.trim().toLowerCase(), has = (...v) => !q || v.join(' ').toLowerCase().includes(q), rows = [];
+  const add = (group, label, hint, run) => rows.push({group, label, hint, run});
+  for (const [label, run] of ACTIONS) if (has(label, 'create add')) add('Create', label, '', run);
+  for (const p of PAGE_IDS) if (q && has(PAGE_LABELS[p], 'go')) add('Go to', PAGE_LABELS[p], '', () => go(p));
+  if (q) {
+    for (const i of data.items) if (has(i.title, i.description, i.next)) add('Projects & interests', i.title, i.status, () => showItem(i.id));
+    for (const n of data.notes) if (has(n.title, n.body)) add('Notes', n.title || 'Untitled note', itemBy(n.itemId)?.title || '', () => editNote(n.id));
+    for (const n of stickies()) if (has(n.title, n.body, ...n.tasks.map(t => t.text))) add('To-do lists', n.title || 'Untitled list', n.archived ? 'archived' : '', () => findPaper(n.id));
+    for (const c of data.checkups) if (has(c.what, c.who, c.tag)) add('Check up on', c.what, c.done ? 'done' : c.who, () => editCheckup(c.id));
+    for (const k of ['library', 'media', 'bookmarks']) for (const n of data[k]) if (has(n.title, n.author, n.body, n.category)) add(PAGE_LABELS[k], n.title, n.status || n.category || '', () => k === 'media' ? editMedia(n.id) : editExtra(k, n.id));
+    add('Search', `Show every match for “${$('#paletteInput').value.trim()}”`, '', () => { query = $('#paletteInput').value.trim(); render(); });
+  } else for (const p of ['home', 'projects', 'notes', 'map']) add('Go to', PAGE_LABELS[p], '', () => go(p));
+  paletteRows = rows.slice(0, 40);
+  paletteAt = 0;
+  let last = '';
+  $('#paletteList').innerHTML = paletteRows.map((r, k) => {
+    const g = r.group !== last ? `<div class="palette-group">${esc(r.group)}</div>` : '';
+    last = r.group;
+    return g + `<button class="palette-item ${k === 0 ? 'on' : ''}" data-palette="${k}" role="option"><span>${esc(r.label)}</span><small>${esc(r.hint)}</small></button>`;
+  }).join('') || '<div class="palette-group">No matches</div>';
+}
+function runPalette(k) {
+  const r = paletteRows[k];
+  if (!r) return;
+  closePalette();
+  r.run();
+}
+function movePalette(step) {
+  if (!paletteRows.length) return;
+  paletteAt = (paletteAt + step + paletteRows.length) % paletteRows.length;
+  $$('.palette-item').forEach((b, k) => b.classList.toggle('on', k === paletteAt));
+  $(`[data-palette="${paletteAt}"]`)?.scrollIntoView({block: 'nearest'});
+}
+$('#paletteInput').addEventListener('input', fillPalette);
+$('#paletteInput').addEventListener('keydown', e => {
+  if (e.key === 'ArrowDown') { e.preventDefault(); movePalette(1); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); movePalette(-1); }
+  else if (e.key === 'Enter') { e.preventDefault(); runPalette(paletteAt); }
+});
+$('#palette').addEventListener('click', e => {
+  if (e.target === $('#palette')) return closePalette();
+  const b = e.target.closest('[data-palette]');
+  if (b) runPalette(Number(b.dataset.palette));
+});
+
 /* ---------- Events ---------- */
 $('#nav').onclick = e => {
   const b = e.target.closest('[data-nav]');
   if (b) go(b.dataset.nav);
 };
-$('#sideSync').onclick = () => go('sync');
-$('#search').oninput = e => { query = e.target.value; render(); };
-$('#quickAdd').onclick = () => {
-  if (page === 'sticky') editSticky();
-  else if (page === 'detail') editNote(null, selected);
-  else if (page === 'notes') editNote();
-  else editItem(null, page === 'interests' ? 'interest' : 'project');
-};
+$('#brand').onclick = () => go('home');
+$('#cmdk').onclick = () => openPalette();
+$('#quickAdd').onclick = () => openPalette();
+$('#settingsBtn').onclick = () => go('appearance');
 $('#modal').onclick = e => { if (e.target === $('#modal')) closeModal(); };
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && !$('#modal').hidden) closeModal();
+  if (e.key === 'Escape') {
+    if (!$('#palette').hidden) return closePalette();
+    if (!$('#modal').hidden) return closeModal();
+  }
   if (['Enter', ' '].includes(e.key) && e.target.matches('article[role="button"]')) {
     e.preventDefault();
     e.target.click();
   }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
     e.preventDefault();
-    $('#search').focus();
-    $('#search').select();
+    $('#palette').hidden ? openPalette() : closePalette();
   }
 });
 
 // One click handler for everything inside the page.
 $('#content').addEventListener('click', e => {
-  const el = e.target.closest('button,[data-map-node],[data-open],[data-note-edit]');
+  const el = e.target.closest('button,a[data-nav],[data-map-node],[data-open],[data-note-edit]');
   if (!el) return;
   const d = el.dataset, paper = paperRecord(el);
   if (paper && el.tagName === 'BUTTON' && (d.paperColor || 'paperAdd' in d || 'paperRemove' in d || 'paperDelete' in d)) return stickyButton(el, paper);
+  if (el.tagName === 'A') e.preventDefault();
   if (d.nav) go(d.nav);
   else if (d.mapNode) selectMapNode(d.mapNode);
+  else if (d.mapKind) {
+    mapKinds.has(d.mapKind) ? mapKinds.delete(d.mapKind) : mapKinds.add(d.mapKind);
+    renderMap();
+  }
+  else if (d.mapUnlink) {
+    const i = itemBy(selected), other = itemBy(d.mapUnlink);
+    if (i && other) {
+      i.related = i.related.filter(x => x !== other.id);
+      other.related = other.related.filter(x => x !== i.id);
+      save();
+      toast(`Removed the link between ${i.title} and ${other.title}.`);
+    }
+  }
+  else if ('mapFocus' in d) { mapFocus = !mapFocus; renderMap(); }
+  else if (d.mailTab) { mailTab = Number(d.mailTab); renderHome(); }
+  else if ('todoNew' in d) newTodoList();
+  else if (d.checkEdit) editCheckup(d.checkEdit);
+  else if (d.themeSet) { data.settings.theme = d.themeSet; applyTheme(); save(); }
+  else if ('mailAdd' in d) { data.settings.mail.push({id: uid(), name: 'New account', url: ''}); save(); $$('[data-mail-field="name"]').pop()?.select(); }
+  else if (d.mailRemove) { data.settings.mail.splice(Number(d.mailRemove), 1); mailTab = 0; save(); }
   else if ('stickyNew' in d) editSticky();
   else if (d.stickyFilter) { filter = d.stickyFilter; render(); }
   else if (d.stickyArchive) {
@@ -786,9 +1347,15 @@ $('#content').addEventListener('click', e => {
   else if (d.bookTopic) editBookTopic(d.bookTopic);
   else if ('mediaNew' in d) editMedia();
   else if (d.mediaEdit) editMedia(d.mediaEdit);
+  else if ('clearSearch' in d) { query = ''; render(); }
   else if (d.zoom) {
     if (d.zoom === 'reset') { mapZoom = 1; mapPan = {x: 0, y: 0}; }
-    else mapZoom = Math.min(3.5, Math.max(.55, mapZoom * (d.zoom === 'in' ? 1.2 : 1 / 1.2)));
+    else {
+      const vb = $('#mapSvg').viewBox.baseVal, cx = vb.x + vb.width / 2, cy = vb.y + vb.height / 2, old = mapZoom;
+      mapZoom = Math.min(3.5, Math.max(.4, mapZoom * (d.zoom === 'in' ? 1.25 : 1 / 1.25)));
+      const r = mapZoom / old;
+      mapPan = {x: cx - r * (cx - mapPan.x), y: cy - r * (cy - mapPan.y)};
+    }
     updateMapTransform();
   }
   else if (el.id === 'editDirection') editDirection();
@@ -807,7 +1374,7 @@ function stickyButton(el, n) {
     n.color = d.paperColor;
     paperSave(n);
     const article = el.closest('[data-paper]');
-    article.style.setProperty('--paper', PAPER[n.color]);
+    article.style.setProperty('--paper', `var(--paper-${n.color})`);
     article.querySelectorAll('[data-paper-color]').forEach(b => b.classList.toggle('chosen', b === el));
   } else if ('paperAdd' in d) {
     n.tasks.push({text: '', done: false});
@@ -822,7 +1389,7 @@ function stickyButton(el, n) {
   }
 }
 
-// Typing in sticky notes and inline editors saves immediately, without re-rendering.
+// Typing saves immediately, without redrawing the page.
 $('#content').addEventListener('input', e => {
   const el = e.target, d = el.dataset, paper = paperRecord(el);
   if (paper && (d.paperField || d.paperTask !== undefined)) {
@@ -831,6 +1398,11 @@ $('#content').addEventListener('input', e => {
       if (d.paperField === 'body') fitPaper(el);
     } else paper.tasks[Number(d.paperTask)].text = el.value;
     return paperSave(paper);
+  }
+  if (d.mailField) {
+    const m = data.settings.mail[Number(el.closest('[data-mail-row]').dataset.mailRow)];
+    if (m) { m[d.mailField] = el.value; persist(); }
+    return;
   }
   const rec = d.inlineNote ? data.notes.find(n => n.id === d.inlineNote) : d.inlineItem ? itemBy(d.inlineItem) : null;
   if (!rec) return;
@@ -844,23 +1416,40 @@ $('#content').addEventListener('input', e => {
   }
 });
 $('#content').addEventListener('change', e => {
-  const el = e.target, n = paperRecord(el);
+  const el = e.target, d = el.dataset;
+  if (d.homePart) { data.settings.home[d.homePart] = el.checked; return persist(); }
+  if (d.checkDone) {
+    const c = data.checkups.find(x => x.id === d.checkDone);
+    if (c) { c.done = true; c.doneAt = now(); save(); toast(`Done: ${c.what}`); }
+    return;
+  }
+  const n = paperRecord(el);
   if (!n) return;
-  if (el.dataset.paperCheck !== undefined) {
-    n.tasks[Number(el.dataset.paperCheck)].done = el.checked;
-    el.parentElement.querySelector('.paper-task').classList.toggle('done', el.checked);
+  if (d.paperCheck !== undefined) {
+    n.tasks[Number(d.paperCheck)].done = el.checked;
+    el.parentElement.querySelector('.paper-task')?.classList.toggle('done', el.checked);
+    el.closest('label')?.classList.toggle('done', el.checked);
   } else if (el.name === 'itemId') n.itemId = el.value;
   else return;
   paperSave(n);
 });
 $('#content').addEventListener('keydown', e => {
-  if (e.key === 'Enter' && e.target.dataset.paperTask !== undefined) {
+  const el = e.target;
+  if (e.key === 'Enter' && el.dataset.paperTask !== undefined) {
     e.preventDefault();
-    e.target.closest('[data-paper]').querySelector('[data-paper-add]').click();
+    el.closest('[data-paper]').querySelector('[data-paper-add]').click();
+  }
+  if (e.key === 'Enter' && 'todoAdd' in el.dataset && el.value.trim()) {
+    e.preventDefault();
+    const n = paperRecord(el);
+    if (!n) return;
+    n.tasks.push({text: el.value.trim(), done: false});
+    save();
+    $('[data-paper="' + CSS.escape(n.id) + '"] [data-todo-add]')?.focus();
   }
 });
 
-// Drag sticky notes to reorder.
+// Drag sticky notes to reorder. The first lists on the board are the ones shown on Home.
 let dragging = null;
 $('#content').addEventListener('pointerdown', e => {
   const h = e.target.closest('.drag-paper');
@@ -894,8 +1483,9 @@ $('#content').addEventListener('pointerup', finishDrag);
 $('#content').addEventListener('pointercancel', finishDrag);
 
 /* ---------- Start ---------- */
-applyAppearance();
+applyTheme();
+applyWallpaper();
 if (storageOK) persist();
-else $('#storageLabel').textContent = 'Session only — export a backup';
+else $('#storageLabel').textContent = 'Not saving: workspace could not be read';
 render();
 </script></body></html>

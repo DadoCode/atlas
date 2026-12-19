@@ -65,6 +65,31 @@ async def flows(page):
         await page.wait_for_timeout(300)
         await check('sticky task typed and kept', "data.stickies.find(n => n.id === 's-1').tasks.some(t => t.text === 'Flow test task')")
         await page.evaluate("(() => { const n = data.stickies.find(n => n.id === 's-1'); n.tasks = n.tasks.filter(t => t.text !== 'Flow test task'); save(); })()")
+    # Command bar: open with the keyboard, find a project, open it.
+    await page.evaluate("go('home')")
+    await page.keyboard.press('Meta+k')
+    await page.keyboard.type('Reading tracker')
+    await page.wait_for_timeout(200)
+    await page.keyboard.press('Enter')
+    await check('command bar opens a project', "page === 'detail' && selected === 'p-reader'")
+    # Home "Check up on": add, then mark done.
+    await page.evaluate("go('home')")
+    form = page.locator('#checkAdd')
+    if await form.count():
+        await page.fill('#checkAdd input[name=what]', 'Flow test reply')
+        await page.click('#checkAdd button')
+        await check('check-up added', "data.checkups.some(c => c.what === 'Flow test reply' && !c.done)")
+        cid = await page.evaluate("data.checkups.find(c => c.what === 'Flow test reply').id")
+        await page.click(f'[data-check-done="{cid}"]')
+        await check('check-up marked done', "data.checkups.find(c => c.what === 'Flow test reply').done === true")
+        await page.evaluate("data.checkups = data.checkups.filter(c => c.what !== 'Flow test reply'); save()")
+    # Linking two items from the map saves a real link.
+    await page.evaluate("selected = ''; go('map'); selectMapNode('p-garden')")
+    if await page.locator('#mapLinkTo').count():
+        await page.fill('#mapLinkTo', 'Typography')
+        await page.click('#mapLink button')
+        await check('map link saved', "itemBy('p-garden').related.includes('i-type')")
+        await page.evaluate("itemBy('p-garden').related = []; save()")
     await page.evaluate("go('home')")
     await page.wait_for_timeout(300)
     return problems
@@ -87,12 +112,12 @@ async def run(out, chrome):
                     page.on('console', lambda m: problems.append(f'console {m.type}: {m.text}') if m.type == 'error' else None)
                     await page.goto(url)
                     await page.wait_for_timeout(500)
-                    pages = await page.evaluate('NAV.map(n => n[0])')
+                    pages = await page.evaluate("typeof PAGE_IDS !== 'undefined' ? PAGE_IDS : NAV.map(n => n[0])")
                     for name in pages:
                         await page.evaluate('id => go(id)', name)
                         await page.wait_for_timeout(250)
                         await page.screenshot(path=str(out / f'{scheme}-{name}.png'), full_page=True)
-                    await page.evaluate("() => go(NAV[0][0])")
+                    await page.evaluate("() => go('home')")
                     await page.wait_for_timeout(500)
                     if scheme == 'light':
                         problems += await flows(page)
