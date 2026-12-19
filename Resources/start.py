@@ -49,7 +49,7 @@ class Handler(BaseHTTPRequestHandler):
   parsed=urlsplit(self.path)
   if parsed.path=='/wallpaper':
    if not self.authorise(): self.send_error(403);return
-   if not wallpaper.exists(): self.send_error(404);return
+   if not wallpaper.exists(): self.send_response(204);self.send_header('Cache-Control','no-store');self.end_headers();return
    data=wallpaper.read_bytes()
    mime=wallpaper_mime(data)
    if not mime: self.send_error(415);return

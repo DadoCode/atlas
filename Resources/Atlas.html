@@ -371,7 +371,7 @@ function validate(d) {
     theme: ['system', 'light', 'dark'].includes(s.theme) ? s.theme : legacyTheme(),
     name: String(s.name || ''),
     githubUser: String(s.githubUser || ''),
-    quickLinks: Array.isArray(s.quickLinks) ? s.quickLinks.filter(x => x && typeof x.name === 'string' && typeof x.url === 'string').map(x => ({id: String(x.id || uid()), name: x.name, url: x.url})) : QUICK_DEFAULTS.map(([name, url]) => ({id: uid(), name, url})),
+    quickLinks: Array.isArray(s.quickLinks) ? s.quickLinks.filter(x => x && typeof x.name === 'string' && typeof x.url === 'string').map(x => ({id: String(x.id || uid()), name: x.name, url: x.url})) : [...QUICK_DEFAULTS.map(([name, url]) => ({id: uid(), name, url})), ...d.bookmarks.filter(x => x.pin && safeLink(x.url)).map(x => ({id: uid(), name: x.title, url: x.url}))],
     mail: Array.isArray(s.mail) ? s.mail.filter(m => m && typeof m.name === 'string').map(m => ({id: String(m.id || uid()), name: m.name, url: String(m.url || '')})) : DEFAULT_MAIL.map(m => ({...m, id: uid()})),
     home: {mail: true, projects: true, todo: true, links: true, checkups: true, ...(s.home && typeof s.home === 'object' ? s.home : {})}
   };
@@ -600,7 +600,7 @@ function renderHome() {
     nextCount = inProgress.filter(x => x.i.next).length,
     accounts = data.settings.mail,
     acct = accounts[Math.min(mailTab, accounts.length - 1)],
-    quick = [...data.settings.quickLinks.map(n => [n.name, n.url]), ...data.bookmarks.filter(n => n.pin && safeLink(n.url)).map(n => [n.title, n.url])];
+    quick = data.settings.quickLinks.map(n => [n.name, n.url]);
   const summary = [
     nextCount ? `${nextCount} next action${nextCount > 1 ? 's' : ''}` : '',
     openChecks.length ? `${openChecks.length} thing${openChecks.length > 1 ? 's' : ''} waiting on other people` : '',
@@ -621,7 +621,7 @@ function renderHome() {
       : `<div class="empty">Make a list for each part of your life, such as work, personal and side projects. <button class="quiet" data-todo-new>+ New list</button></div>`)
     + `</section>`;
 
-  const links = !show.links ? '' : `<section class="card" aria-label="Quick links"><div class="cardhead"><div class="kicker">Quick links</div><button class="quiet" data-nav="appearance">Edit links →</button></div><div class="qlinks">${quick.filter(v => safeLink(v[1])).map(([t, u]) => `<a href="${esc(safeLink(u))}" target="_blank" rel="noopener noreferrer"><span class="ico" aria-hidden="true">${esc((t.match(/[A-Za-z0-9]/) || ['·'])[0].toUpperCase())}</span>${esc(t)}</a>`).join('')}<a class="more" href="#" data-nav="bookmarks">+ Add</a></div></section>`;
+  const links = !show.links ? '' : `<section class="card" aria-label="Quick links"><div class="cardhead"><div class="kicker">Quick links</div><button class="quiet" data-nav="appearance">Edit links →</button></div><div class="qlinks">${quick.filter(v => safeLink(v[1])).map(([t, u]) => `<a href="${esc(safeLink(u))}" target="_blank" rel="noopener noreferrer"><span class="ico" aria-hidden="true">${esc((t.match(/[A-Za-z0-9]/) || ['·'])[0].toUpperCase())}</span>${esc(t)}</a>`).join('')}<a class="more" href="#" data-nav="appearance">+ Add</a></div></section>`;
 
   const checks = !show.checkups ? '' : `<section class="card" aria-label="Check up on"><div class="cardhead"><h2>Check up on</h2><span class="muted tiny">Waiting on other people</span></div>`
     + (openChecks.length ? openChecks.map(c => {
@@ -893,7 +893,7 @@ function renderMail() {
 }
 
 function renderBookmarks() {
-  $('#page').innerHTML = head('Bookmarks', 'Keep useful websites and pin your everyday links.', '<button class="primary" data-extra-new="bookmarks">+ Add bookmark</button>')
+  $('#page').innerHTML = head('Bookmarks', 'Keep useful websites. Set Home shortcuts in Settings.', '<button class="primary" data-extra-new="bookmarks">+ Add bookmark</button>')
     + `<div class="extra-list">${data.bookmarks.map(n => `<article class="extra-row"><div><h3>${esc(n.title)}</h3><p class="muted">${esc(n.category || 'General')}</p><p>${esc(n.body || '')}</p></div><div class="row">${extLink('Open', n.url)}<button data-extra-edit="bookmarks:${esc(n.id)}">Edit</button></div></article>`).join('') || '<p class="muted">Nothing saved yet. Add your first entry.</p>'}</div>`;
 }
 
@@ -992,7 +992,7 @@ function renderAppearance() {
     + `<div class="divider"></div><label class="kicker" for="greetName">Name in the greeting</label><input id="greetName" value="${esc(s.name)}" placeholder="Leave empty for no name">`
     + `<div class="divider"></div><div class="kicker">Show on Home</div>${HOME_PARTS.map(([k, l]) => `<label class="row"><input type="checkbox" data-home-part="${k}" ${s.home[k] ? 'checked' : ''}> ${l}</label>`).join('')}`
     + `<div class="divider"></div><div class="kicker">Wallpaper</div><div class="row"><input type="file" id="wallpaper" accept="image/png,image/jpeg,image/webp" aria-label="Choose a wallpaper image"><button id="removeWallpaper">Remove</button></div></section>`
-    + `<section class="card stack"><div class="kicker">Quick links</div><p class="muted">All shortcuts can be changed, reordered or removed.</p>${s.quickLinks.map((q, k) => `<div class="row" data-quick-link-row="${k}"><input data-quick-link-field="name" aria-label="Shortcut name" value="${esc(q.name)}" style="flex:1 1 110px"><input data-quick-link-field="url" aria-label="Shortcut URL" value="${esc(q.url)}" style="flex:2 1 200px"><button data-quick-link-move="${k}" data-quick-link-delta="-1" aria-label="Move up">↑</button><button data-quick-link-move="${k}" data-quick-link-delta="1" aria-label="Move down">↓</button><button data-quick-link-remove="${k}" aria-label="Remove shortcut">×</button></div>`).join('')}<button data-quick-link-add>+ Shortcut</button></section>`
+    + `<section class="card stack"><div class="kicker">Quick links</div><p class="muted">All Home shortcuts are managed here. Invalid web addresses are marked below.</p>${s.quickLinks.map((q, k) => `<div class="row" data-quick-link-row="${k}"><input data-quick-link-field="name" aria-label="Shortcut name" value="${esc(q.name)}" style="flex:1 1 110px"><input data-quick-link-field="url" aria-label="Shortcut URL" value="${esc(q.url)}" style="flex:2 1 200px;${q.url.trim() && !safeLink(q.url) ? "border-color:var(--danger)" : ""}" title="${q.url.trim() && !safeLink(q.url) ? "Invalid web address: use https:// or http://" : ""}"><button data-quick-link-move="${k}" data-quick-link-delta="-1" aria-label="Move up">↑</button><button data-quick-link-move="${k}" data-quick-link-delta="1" aria-label="Move down">↓</button><button data-quick-link-remove="${k}" aria-label="Remove shortcut">×</button></div>`).join('')}<button data-quick-link-add>+ Shortcut</button></section>`
     + `<section class="card stack"><div class="kicker">Email accounts</div><p class="muted" style="margin:0">Each account becomes a tab on Home. Give it a name (for example Work or Personal) and the web address of its inbox.</p><div id="mailRows" class="stack">${s.mail.map((m, k) => `<div class="row" data-mail-row="${k}"><input data-mail-field="name" value="${esc(m.name)}" aria-label="Account name" style="flex:1 1 120px"><input data-mail-field="url" value="${esc(m.url)}" placeholder="https://…" aria-label="Inbox web address" style="flex:2 1 220px"><button class="quiet" data-mail-remove="${k}" aria-label="Remove ${esc(m.name)}">Remove</button></div>`).join('')}</div><div class="row"><button data-mail-add>+ Add account</button></div></section></div>`;
   $('#greetName').oninput = e => { s.name = e.target.value; persist(); };
   $('#wallpaper').onchange = e => {
@@ -1119,7 +1119,7 @@ const paperRecord = el => stickies().find(n => n.id === el.closest('[data-paper]
 
 function editExtra(k, id) {
   const n = data[k].find(x => x.id === id) || {}, book = k === 'library';
-  modal(book ? 'Reading entry' : 'Bookmark', `<div class="stack">${field('Title', inp('title', n.title || '', true))}${field('Website / link', inp('url', n.url || ''))}${book ? field('Author', inp('author', n.author || '')) + field('Status', sel('status', ['To read', 'Reading', 'Finished', 'Paused'].map(x => [x, x]), n.status || 'To read')) : field('Category', inp('category', n.category || '')) + '<label><input type="checkbox" name="pin" ' + (n.pin ? 'checked' : '') + '> Show in home quick links</label>'}${field('Notes', area('body', n.body || '', 4))}</div>`, f => {
+  modal(book ? 'Reading entry' : 'Bookmark', `<div class="stack">${field('Title', inp('title', n.title || '', true))}${field('Website / link', inp('url', n.url || ''))}${book ? field('Author', inp('author', n.author || '')) + field('Status', sel('status', ['To read', 'Reading', 'Finished', 'Paused'].map(x => [x, x]), n.status || 'To read')) : field('Category', inp('category', n.category || '')) + ''}${field('Notes', area('body', n.body || '', 4))}</div>`, f => {
     const url = String(f.get('url') || '').trim();
     if (url && !safeLink(url)) throw Error('Use an http or https link.');
     const entry = {...n, id: n.id || uid(), title: String(f.get('title')).trim(), url, body: String(f.get('body') || ''), author: String(f.get('author') || ''), status: String(f.get('status') || ''), category: book ? (n.category || '') : String(f.get('category') || ''), pin: f.has('pin')};
@@ -1433,7 +1433,7 @@ $('#content').addEventListener('input', e => {
     } else paper.tasks[Number(d.paperTask)].text = el.value;
     return paperSave(paper);
   }
-  if (d.quickLinkField) { const row = el.closest('[data-quick-link-row]'); const item = data.settings.quickLinks[Number(row?.dataset.quickLinkRow)]; if (item) { item[d.quickLinkField] = el.value; persist(); } return; }
+  if (d.quickLinkField) { const row = el.closest('[data-quick-link-row]'); const item = data.settings.quickLinks[Number(row?.dataset.quickLinkRow)]; if (item) { item[d.quickLinkField] = el.value; persist(); if (d.quickLinkField === 'url') { const invalid = !!el.value.trim() && !safeLink(el.value); el.setCustomValidity(invalid ? 'Use an http:// or https:// address' : ''); el.style.borderColor = invalid ? 'var(--danger)' : ''; el.title = invalid ? 'Invalid web address: use https:// or http://' : ''; } } return; }
   if (d.mailField) {
     const m = data.settings.mail[Number(el.closest('[data-mail-row]').dataset.mailRow)];
     if (m) { m[d.mailField] = el.value; persist(); }

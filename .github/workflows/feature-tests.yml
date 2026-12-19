@@ -1,7 +1,9 @@
 name: Atlas development branch checks
 on:
   push:
-    branches: [atlas-foundation-0.6.1]
+    branches: [atlas-foundation-0.6.1, main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
