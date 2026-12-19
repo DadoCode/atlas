@@ -1,0 +1,308 @@
+{
+ "schemaVersion": 1,
+ "updatedAt": "2026-12-18T10:00:00.000Z",
+ "items": [
+  {
+   "id": "p-site",
+   "title": "Personal website",
+   "type": "project",
+   "region": "tech",
+   "status": "Active",
+   "description": "A small site.",
+   "next": "Write the about page",
+   "links": [
+    "https://example.com/"
+   ],
+   "related": [
+    "p-reader",
+    "i-type"
+   ],
+   "createdAt": "2026-10-01",
+   "updatedAt": "2026-12-18"
+  },
+  {
+   "id": "p-reader",
+   "title": "Reading tracker",
+   "type": "project",
+   "region": "tech",
+   "status": "Improving",
+   "description": "",
+   "next": "Import book list",
+   "links": [],
+   "related": [
+    "b-1"
+   ],
+   "createdAt": "2026-09-12",
+   "updatedAt": "2026-12-16"
+  },
+  {
+   "id": "p-plan",
+   "title": "Side business plan",
+   "type": "project",
+   "region": "business",
+   "status": "Researching",
+   "description": "Pricing and costs.",
+   "next": "Draft pricing",
+   "links": [],
+   "related": [
+    "i-econ"
+   ],
+   "createdAt": "2026-08-02",
+   "updatedAt": "2026-12-10"
+  },
+  {
+   "id": "p-garden",
+   "title": "Garden redesign",
+   "type": "project",
+   "region": "life",
+   "status": "Paused",
+   "description": "",
+   "next": "",
+   "links": [],
+   "related": [],
+   "createdAt": "2026-05-05",
+   "updatedAt": "2026-11-01"
+  },
+  {
+   "id": "p-flat",
+   "title": "Example property",
+   "type": "project",
+   "region": "property",
+   "status": "Completed",
+   "description": "",
+   "next": "",
+   "links": [],
+   "related": [],
+   "createdAt": "2026-03-03",
+   "updatedAt": "2026-06-01"
+  },
+  {
+   "id": "x-idea",
+   "title": "Weekend tool idea",
+   "type": "idea",
+   "region": "explore",
+   "status": "Idea",
+   "description": "",
+   "next": "Sketch it",
+   "links": [],
+   "related": [],
+   "createdAt": "2026-12-01",
+   "updatedAt": "2026-12-01"
+  },
+  {
+   "id": "i-type",
+   "title": "Typography",
+   "type": "interest",
+   "region": "research",
+   "status": "Exploring",
+   "description": "",
+   "next": "",
+   "links": [],
+   "related": [
+    "p-site"
+   ],
+   "createdAt": "2026-07-07",
+   "updatedAt": "2026-12-05"
+  },
+  {
+   "id": "i-econ",
+   "title": "Economics",
+   "type": "interest",
+   "region": "business",
+   "status": "Exploring",
+   "description": "",
+   "next": "",
+   "links": [],
+   "related": [],
+   "createdAt": "2026-07-07",
+   "updatedAt": "2026-12-05"
+  },
+  {
+   "id": "i-old",
+   "title": "Old ambition",
+   "type": "interest",
+   "region": "explore",
+   "status": "Abandoned",
+   "description": "",
+   "next": "",
+   "links": [],
+   "related": [],
+   "createdAt": "2025-01-01",
+   "updatedAt": "2025-02-01"
+  }
+ ],
+ "notes": [
+  {
+   "id": "n-1",
+   "title": "Weekly review",
+   "body": "What moved, what stalled.",
+   "itemId": "p-site",
+   "createdAt": "2026-12-18T09:00:00.000Z",
+   "updatedAt": "2026-12-18T09:00:00.000Z"
+  },
+  {
+   "id": "n-2",
+   "title": "Pricing idea",
+   "body": "Flat monthly tier.",
+   "itemId": "p-plan",
+   "createdAt": "2026-12-10T09:00:00.000Z",
+   "updatedAt": "2026-12-10T09:00:00.000Z"
+  },
+  {
+   "id": "n-3",
+   "title": "Loose thought",
+   "body": "Unlinked note.",
+   "itemId": "",
+   "createdAt": "2026-12-01T09:00:00.000Z",
+   "updatedAt": "2026-12-01T09:00:00.000Z"
+  }
+ ],
+ "events": [
+  {
+   "id": "e-1",
+   "title": "Started the site",
+   "body": "",
+   "date": "2026-10-01",
+   "kind": "Decision",
+   "itemId": "p-site"
+  },
+  {
+   "id": "e-2",
+   "title": "Paused garden",
+   "body": "Winter.",
+   "date": "2026-11-01",
+   "kind": "Update",
+   "itemId": "p-garden"
+  }
+ ],
+ "direction": {
+  "summary": "Ship small things weekly.",
+  "next": "Finish the website",
+  "updatedAt": "2026-12-01"
+ },
+ "stickies": [
+  {
+   "id": "s-1",
+   "title": "Example list A",
+   "body": "",
+   "itemId": "",
+   "color": "yellow",
+   "archived": false,
+   "tasks": [
+    {
+     "text": "Send statements",
+     "done": false
+    },
+    {
+     "text": "Chase quote",
+     "done": true
+    }
+   ],
+   "createdAt": "2026-12-01T09:00:00.000Z",
+   "updatedAt": "2026-12-01T09:00:00.000Z"
+  },
+  {
+   "id": "s-2",
+   "title": "Example list B",
+   "body": "Errands",
+   "itemId": "p-site",
+   "color": "blue",
+   "archived": false,
+   "tasks": [
+    {
+     "text": "Call home",
+     "done": false
+    }
+   ],
+   "createdAt": "2026-12-02T09:00:00.000Z",
+   "updatedAt": "2026-12-02T09:00:00.000Z"
+  },
+  {
+   "id": "s-3",
+   "title": "Old list",
+   "body": "",
+   "itemId": "",
+   "color": "green",
+   "archived": true,
+   "tasks": [],
+   "createdAt": "2026-11-02T09:00:00.000Z",
+   "updatedAt": "2026-11-02T09:00:00.000Z"
+  }
+ ],
+ "bookmarks": [
+  {
+   "id": "bm-1",
+   "title": "Example docs",
+   "url": "https://example.org/docs",
+   "body": "",
+   "author": "",
+   "status": "",
+   "category": "Reference",
+   "pin": true
+  },
+  {
+   "id": "bm-2",
+   "title": "Example news",
+   "url": "https://example.net/",
+   "body": "",
+   "author": "",
+   "status": "",
+   "category": "News",
+   "pin": false
+  }
+ ],
+ "library": [
+  {
+   "id": "b-1",
+   "title": "Sample Book One",
+   "url": "",
+   "body": "",
+   "author": "A. Author",
+   "status": "Reading",
+   "category": "Philosophy & religion",
+   "pin": false
+  },
+  {
+   "id": "b-2",
+   "title": "Sample Book Two",
+   "url": "",
+   "body": "",
+   "author": "B. Writer",
+   "status": "To read",
+   "category": "Science & technology",
+   "pin": false
+  },
+  {
+   "id": "b-3",
+   "title": "Sample Book Three",
+   "url": "",
+   "body": "",
+   "author": "C. Penn",
+   "status": "Finished",
+   "category": "",
+   "pin": false
+  }
+ ],
+ "media": [
+  {
+   "id": "m-1",
+   "title": "Sample Show",
+   "status": "Continue",
+   "body": "S2 E4"
+  },
+  {
+   "id": "m-2",
+   "title": "Sample Film",
+   "status": "Watched",
+   "body": ""
+  }
+ ],
+ "widgets": {
+  "links": true,
+  "chess": true,
+  "library": true
+ },
+ "meta": {
+  "note": "Made-up test data. No real personal information."
+ }
+}
