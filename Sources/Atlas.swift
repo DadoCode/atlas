@@ -14,6 +14,7 @@ final class AtlasApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKU
     private var isQuitting = false
     private var didLoad = false
     private var localURL: URL?
+    private var terminationPending = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)
@@ -185,7 +186,8 @@ final class AtlasApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKU
     }
 
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
-        if let url = action.request.url, ["https", "http"].contains(url.scheme?.lowercased() ?? "") {
+        if let url = action.request.url, action.navigationType == .linkActivated,
+           ["https", "http"].contains(url.scheme?.lowercased() ?? "") {
             NSWorkspace.shared.open(url)
         }
         return nil
@@ -428,6 +430,45 @@ final class AtlasApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKU
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         return true
+    }
+
+    // Do not kill the local service while a debounced keystroke or queued save is pending.
+    // AppKit waits for the JS save promise before terminating; a failed/timed-out save blocks quit.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if terminationPending { return .terminateLater }
+        guard didLoad, server?.isRunning == true else { return .terminateNow }
+        terminationPending = true
+        var settled = false
+        let deadline = DispatchWorkItem { [weak self] in
+            guard let self = self, !settled else { return }
+            settled = true
+            self.terminationPending = false
+            sender.reply(toApplicationShouldTerminate: false)
+            self.showUpdateMessage("Save not confirmed", "Atlas could not confirm your last edits were saved. Leave the app open, export a workspace backup, and try quitting again.")
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3, execute: deadline)
+        webView.callAsyncJavaScript("return await flushSave();", arguments: [:], in: nil, in: .page) { [weak self] result in
+            DispatchQueue.main.async {
+                guard let self = self, !settled else { return }
+                settled = true
+                deadline.cancel()
+                switch result {
+                case .success(let value):
+                    if let saved = value as? Bool, saved {
+                        sender.reply(toApplicationShouldTerminate: true)
+                    } else {
+                        self.terminationPending = false
+                        sender.reply(toApplicationShouldTerminate: false)
+                        self.showUpdateMessage("Save not confirmed", "Your edits could not be saved. Atlas will remain open so you can export your workspace or retry.")
+                    }
+                case .failure(_):
+                    self.terminationPending = false
+                    sender.reply(toApplicationShouldTerminate: false)
+                    self.showUpdateMessage("Save not confirmed", "Atlas couldn't finish its pending save. The app will remain open.")
+                }
+            }
+        }
+        return .terminateLater
     }
 
     func applicationWillTerminate(_ notification: Notification) {

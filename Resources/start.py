@@ -1,6 +1,7 @@
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from pathlib import Path
-import json, secrets, webbrowser, os, sqlite3, datetime, argparse, fcntl, sys
+import json, secrets, webbrowser, os, sqlite3, datetime, argparse, fcntl, sys, shutil
+from urllib.parse import urlsplit, parse_qs
 root=Path(__file__).resolve().parent
 parser=argparse.ArgumentParser();parser.add_argument('--no-browser',action='store_true');parser.add_argument('--port',type=int,default=8765);args=parser.parse_args()
 os.umask(0o077)
@@ -31,21 +32,66 @@ if not conn.execute('SELECT 1 FROM workspace').fetchone():
 backups=home/'backups';backups.mkdir(exist_ok=True);backup=backups/(datetime.date.today().isoformat()+'.sqlite3')
 if not backup.exists():
  with sqlite3.connect(backup) as dest: conn.backup(dest)
+# Wallpaper is intentionally outside SQLite; make a private, dated companion copy.
+wallpaper_source=home/'wallpaper.bin'
+wallpaper_backup=backups/(datetime.date.today().isoformat()+'.wallpaper.bin')
+if wallpaper_source.is_file() and not wallpaper_backup.exists():
+ shutil.copyfile(wallpaper_source,wallpaper_backup)
+ os.chmod(wallpaper_backup,0o600)
 token=secrets.token_urlsafe(32)
+wallpaper=home/'wallpaper.bin'
+def valid_wallpaper(content, mime):
+ return ((mime=='image/png' and content.startswith(b'\x89PNG\r\n\x1a\n')) or
+         (mime=='image/jpeg' and content.startswith(b'\xff\xd8\xff')) or
+         (mime=='image/webp' and content[:4]==b'RIFF' and content[8:12]==b'WEBP'))
+def wallpaper_mime(content):
+ for typ in ('image/png','image/jpeg','image/webp'):
+  if valid_wallpaper(content, typ): return typ
+ return None
 class Handler(BaseHTTPRequestHandler):
  def allowed(self): return self.headers.get('Host')==f'127.0.0.1:{server.server_port}'
+ def authorise(self): return self.allowed() and secrets.compare_digest(self.headers.get('X-Atlas-Session',''),token)
  def do_GET(self):
-  if not self.allowed() or self.path!='/': self.send_error(404);return
+  parsed=urlsplit(self.path)
+  if parsed.path=='/wallpaper':
+   if not self.authorise(): self.send_error(403);return
+   if not wallpaper.exists(): self.send_response(204);self.send_header('Cache-Control','no-store');self.end_headers();return
+   data=wallpaper.read_bytes()
+   mime=wallpaper_mime(data)
+   if not mime: self.send_error(415);return
+   self.send_response(200);self.send_header('Content-Type',mime);self.send_header('Cache-Control','no-store');self.send_header('X-Content-Type-Options','nosniff');self.end_headers();self.wfile.write(data);return
+  access=parse_qs(parsed.query).get('access',[])
+  if not self.allowed() or parsed.path!='/' or len(access)!=1 or not secrets.compare_digest(access[0],token):
+   self.send_error(403);return
   payload=json.dumps(load(),ensure_ascii=True).replace('<','\\u003c');html=(root/'Atlas.html').read_text().replace('<script>','<script>window.ATLAS_LOCAL_DATA='+payload+';window.ATLAS_SESSION='+json.dumps(token)+';</script><script>',1)
-  self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8');self.send_header('Cache-Control','no-store');self.send_header('Content-Security-Policy',"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'self' https://api.github.com https://api.chess.com; font-src data:; base-uri 'none'; frame-ancestors 'none'");self.end_headers();self.wfile.write(html.encode())
+  self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8');self.send_header('Cache-Control','no-store');self.send_header('Referrer-Policy','no-referrer');self.send_header('X-Content-Type-Options','nosniff');self.send_header('Content-Security-Policy',"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'self' https://api.github.com https://api.chess.com; font-src data:; base-uri 'none'; frame-ancestors 'none'");self.end_headers();self.wfile.write(html.encode())
+ def do_PUT(self):
+  if self.path!='/wallpaper' or not self.authorise(): self.send_error(403);return
+  try:
+   n=int(self.headers.get('Content-Length','0'))
+   if not 0<n<=3000000: raise ValueError('Invalid wallpaper size')
+   raw=self.rfile.read(n)
+   if not valid_wallpaper(raw,self.headers.get('Content-Type','')): raise ValueError('Invalid wallpaper type')
+   tmp=home/('wallpaper.'+secrets.token_hex(8)+'.tmp')
+   try:
+    tmp.write_bytes(raw)
+    os.chmod(tmp,0o600)
+    os.replace(tmp,wallpaper)
+   finally: tmp.unlink(missing_ok=True)
+  except (ValueError,OSError): self.send_error(400);return
+  self.send_response(204);self.end_headers()
+ def do_DELETE(self):
+  if self.path!='/wallpaper' or not self.authorise(): self.send_error(403);return
+  wallpaper.unlink(missing_ok=True)
+  self.send_response(204);self.end_headers()
  def do_POST(self):
-  if not self.allowed() or self.path!='/save' or self.headers.get('X-Atlas-Session')!=token: self.send_error(403);return
+  if self.path!='/save' or not self.authorise(): self.send_error(403);return
   try:
    n=int(self.headers.get('Content-Length','0'))
    if not 0<n<50_000_000: raise ValueError('Invalid length')
    store(json.loads(self.rfile.read(n)))
   except Exception: self.send_error(400);return
   self.send_response(204);self.end_headers()
-server=HTTPServer(('127.0.0.1',args.port),Handler);url=f'http://127.0.0.1:{server.server_port}/';print('Atlas running at',url,flush=True)
+server=HTTPServer(('127.0.0.1',args.port),Handler);url=f'http://127.0.0.1:{server.server_port}/?access={token}';print('Atlas running at',url,flush=True)
 if not args.no_browser: webbrowser.open(url)
 server.serve_forever()

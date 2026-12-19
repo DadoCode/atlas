@@ -15,6 +15,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from urllib.request import Request, urlopen
+from urllib.parse import urlsplit, urlunsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 SAMPLE = ROOT / 'Tests' / 'fixtures' / 'sample-data.json'
@@ -56,8 +57,9 @@ class WorkspaceRoundTripTest(unittest.TestCase):
             proc, url = launch(home)
             try:
                 first, token = served_data(url)
+                base = urlunsplit((*urlsplit(url)[:2], '/', '', ''))
                 self.assertEqual(first, sample)
-                with urlopen(Request(url + 'save', json.dumps(first).encode(), method='POST',
+                with urlopen(Request(base + 'save', json.dumps(first).encode(), method='POST',
                                      headers={'X-Atlas-Session': token,
                                               'Content-Type': 'application/json'}), timeout=5) as r:
                     self.assertEqual(r.status, 204)
