@@ -25,12 +25,49 @@ def missing(original, saved, path='$'):
     if isinstance(original, dict):
         if not isinstance(saved, dict):
             return [path]
-        return [p for k, v in original.items() for p in (missing(v, saved[k], f'{path}.{k}') if k in saved else [f'{path}.{k}'])]
+        # Edit times move when the click-through checks edit and restore a record.
+        return [p for k, v in original.items() if k != 'updatedAt'
+                for p in (missing(v, saved[k], f'{path}.{k}') if k in saved else [f'{path}.{k}'])]
     if isinstance(original, list):
         if not isinstance(saved, list) or len(saved) != len(original):
             return [path]
         return [p for i, (a, b) in enumerate(zip(original, saved)) for p in missing(a, b, f'{path}[{i}]')]
     return [] if original == saved else [path]
+
+
+async def flows(page):
+    """A few everyday clicks. Each returns a problem string when it fails. Test edits use made-up data only."""
+    problems = []
+
+    async def check(name, js):
+        if not await page.evaluate(js):
+            problems.append(f'flow failed: {name}')
+
+    # Opening a project and going back.
+    await page.evaluate("showItem('p-site')")
+    await check('project page opens', "page === 'detail' && !!document.querySelector('.project-title')")
+    crumb = page.locator('.crumb button').first
+    if await crumb.count():
+        await crumb.click()
+        await check('breadcrumb returns to projects', "page === 'projects'")
+    # Clicking a map node keeps the neural map and shows the node.
+    await page.evaluate("go('map')")
+    node = page.locator('[data-map-node="p-site"] circle.core')
+    if await node.count():
+        await node.click(force=True)
+        await check('map node selects in place', "page === 'map' && selected === 'p-site' && !!document.querySelector('#mapSvg')")
+    # Adding a checklist item to a sticky note saves it.
+    await page.evaluate("go('sticky')")
+    add = page.locator('[data-paper="s-1"] [data-paper-add]')
+    if await add.count():
+        await add.click()
+        await page.keyboard.type('Flow test task')
+        await page.wait_for_timeout(300)
+        await check('sticky task typed and kept', "data.stickies.find(n => n.id === 's-1').tasks.some(t => t.text === 'Flow test task')")
+        await page.evaluate("(() => { const n = data.stickies.find(n => n.id === 's-1'); n.tasks = n.tasks.filter(t => t.text !== 'Flow test task'); save(); })()")
+    await page.evaluate("go('home')")
+    await page.wait_for_timeout(300)
+    return problems
 
 
 async def run(out, chrome):
@@ -57,6 +94,8 @@ async def run(out, chrome):
                         await page.screenshot(path=str(out / f'{scheme}-{name}.png'), full_page=True)
                     await page.evaluate("() => go(NAV[0][0])")
                     await page.wait_for_timeout(500)
+                    if scheme == 'light':
+                        problems += await flows(page)
                     await page.close()
                 await browser.close()
         finally:
