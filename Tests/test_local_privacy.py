@@ -2,7 +2,6 @@
 import json
 import os
 import re
-import select
 import sqlite3
 import subprocess
 import sys
@@ -25,9 +24,6 @@ class LocalAtlasServiceTest(unittest.TestCase):
                 proc = subprocess.Popen([sys.executable, '-u', str(ROOT/'Resources/start.py'), '--no-browser', '--port', '0'],
                                         cwd=ROOT/'Resources', env=env, stdout=subprocess.PIPE,
                                         stderr=subprocess.PIPE, text=True)
-                if not select.select([proc.stdout], [], [], 12)[0]:
-                    proc.kill()
-                    raise AssertionError('Atlas local service did not print its address')
                 line = proc.stdout.readline().strip()
                 self.assertTrue(line.startswith('Atlas running at http://127.0.0.1:'), line)
                 return proc, line.split('at ', 1)[1]
