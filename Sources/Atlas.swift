@@ -185,7 +185,8 @@ final class AtlasApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKU
     }
 
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
-        if let url = action.request.url, ["https", "http"].contains(url.scheme?.lowercased() ?? "") {
+        if let url = action.request.url, action.navigationType == .linkActivated,
+           ["https", "http"].contains(url.scheme?.lowercased() ?? "") {
             NSWorkspace.shared.open(url)
         }
         return nil

@@ -11,6 +11,7 @@ import unittest
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
+from urllib.parse import urlsplit, urlunsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -36,6 +37,10 @@ class LocalAtlasServiceTest(unittest.TestCase):
             proc, url = launch()
             try:
                 html = urlopen(url, timeout=5).read().decode('utf-8')
+                base = urlunsplit((*urlsplit(url)[:2], '/', '', ''))
+                with self.assertRaises(HTTPError) as unauthorised_read:
+                    urlopen(base, timeout=5)
+                self.assertEqual(unauthorised_read.exception.code, 403)
                 session = re.search(r'window\.ATLAS_SESSION="([^"]+)"', html)
                 self.assertIsNotNone(session)
                 data = dict(schemaVersion=1, items=[dict(id='example', title='Local item', related=[])],
@@ -43,10 +48,10 @@ class LocalAtlasServiceTest(unittest.TestCase):
                             direction={}, meta={})
                 payload = json.dumps(data).encode()
                 with self.assertRaises(HTTPError) as failed:
-                    urlopen(Request(url + 'save', payload, method='POST',
+                    urlopen(Request(base + 'save', payload, method='POST',
                                     headers={'Content-Type':'application/json'}), timeout=5)
                 self.assertEqual(failed.exception.code, 403)
-                with urlopen(Request(url + 'save', payload, method='POST',
+                with urlopen(Request(base + 'save', payload, method='POST',
                                      headers={'X-Atlas-Session':session.group(1), 'Content-Type':'application/json'}), timeout=5) as result:
                     self.assertEqual(result.status, 204)
             finally:

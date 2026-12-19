@@ -313,6 +313,7 @@ const STATUSES = ['Idea', 'Researching', 'Active', 'Improving', 'Paused', 'Compl
 const PAPER = {yellow: '#f7edb9', pink: '#f4deda', blue: '#e0e9f2', green: '#e2e9d2', cream: '#f1ebdf'};
 const BOOK_TOPICS = ['Fiction', 'History & politics', 'Philosophy & religion', 'Science & technology', 'Business & strategy', 'Biography', 'Other'];
 const QUICK_DEFAULTS = [['GitHub', 'https://github.com/'], ['ChatGPT', 'https://chatgpt.com/'], ['Claude', 'https://claude.ai/'], ['Chess.com', 'https://www.chess.com/']];
+// Seed defaults once; users can subsequently edit, reorder, or remove any shortcut.
 const KEY = 'atlas.connected.v1';
 
 const seed = () => ({schemaVersion: 1, updatedAt: now(), items: [], notes: [], events: [], direction: {summary: '', next: '', updatedAt: today()}, stickies: [], meta: {}});
@@ -350,6 +351,8 @@ function validate(d) {
     n.itemId = String(n.itemId || '');
     n.color = String(n.color || 'yellow');
     n.archived = !!n.archived;
+    // First upgrade: keep the first four visible notes pinned, without reordering any records.
+    if (typeof n.homePinned !== 'boolean') n.homePinned = d.stickies.filter(x => !x.archived).indexOf(n) < 4;
   }
   for (const k of ['bookmarks', 'library', 'media']) if (!Array.isArray(d[k])) d[k] = [];
   if (!d.widgets || typeof d.widgets !== 'object') d.widgets = {links: true, chess: true, library: true};
@@ -367,6 +370,8 @@ function validate(d) {
     ...s,
     theme: ['system', 'light', 'dark'].includes(s.theme) ? s.theme : legacyTheme(),
     name: String(s.name || ''),
+    githubUser: String(s.githubUser || ''),
+    quickLinks: Array.isArray(s.quickLinks) ? s.quickLinks.filter(x => x && typeof x.name === 'string' && typeof x.url === 'string').map(x => ({id: String(x.id || uid()), name: x.name, url: x.url})) : QUICK_DEFAULTS.map(([name, url]) => ({id: uid(), name, url})),
     mail: Array.isArray(s.mail) ? s.mail.filter(m => m && typeof m.name === 'string').map(m => ({id: String(m.id || uid()), name: m.name, url: String(m.url || '')})) : DEFAULT_MAIL.map(m => ({...m, id: uid()})),
     home: {mail: true, projects: true, todo: true, links: true, checkups: true, ...(s.home && typeof s.home === 'object' ? s.home : {})}
   };
@@ -392,26 +397,25 @@ try {
   data = validate(seed());
 }
 
-let saveQueue = Promise.resolve();
-function persist() {
-  if (readFailed) {
-    // The saved workspace could not be read. Saving now would replace it with this empty one.
-    $('#storageLabel').textContent = 'Not saving: workspace could not be read';
-    toast('Changes are not being saved, to protect your existing workspace. Restore a backup from Local data.');
-    return;
-  }
+let saveQueue = Promise.resolve(), saveTimer = null, saveGeneration = 0;
+function flushSave() {
+  clearTimeout(saveTimer);
+  saveTimer = null;
+  if (readFailed) return Promise.resolve(false);
+  const generation = ++saveGeneration;
   if (window.ATLAS_LOCAL_DATA) {
     const payload = JSON.stringify(data);
     $('#storageLabel').textContent = 'Saving locally…';
     saveQueue = saveQueue.catch(() => {}).then(async () => {
       const r = await fetch('/save', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Atlas-Session': window.ATLAS_SESSION}, body: payload});
       if (!r.ok) throw Error('Save failed');
-      $('#storageLabel').textContent = 'Saved locally';
+      if (generation === saveGeneration) $('#storageLabel').textContent = 'Saved locally';
     }).catch(() => {
       $('#storageLabel').textContent = 'Disk save failed';
       toast('Disk save failed — export a backup');
+      return false;
     });
-    return;
+    return saveQueue;
   }
   try {
     localStorage.setItem(KEY, JSON.stringify(data));
@@ -421,10 +425,25 @@ function persist() {
     storageOK = false;
     $('#storageLabel').textContent = 'Session only — export a backup';
   }
+  return Promise.resolve(storageOK);
 }
+function persist(immediate = false) {
+  if (readFailed) {
+    $('#storageLabel').textContent = 'Not saving: workspace could not be read';
+    toast('Changes are not being saved, to protect your existing workspace. Restore a backup from Local data.');
+    return;
+  }
+  if (immediate) return flushSave();
+  clearTimeout(saveTimer);
+  $('#storageLabel').textContent = 'Unsaved changes…';
+  saveTimer = setTimeout(flushSave, 350);
+}
+// Best effort flush when the app goes out of focus; do not reload while edits are pending.
+document.addEventListener('visibilitychange', () => { if (document.hidden && saveTimer) flushSave(); });
+window.addEventListener('pagehide', () => { if (saveTimer) flushSave(); });
 function save() {
   data.updatedAt = now();
-  persist();
+  persist(true);
   render();
 }
 
@@ -575,13 +594,13 @@ function renderHome() {
   const show = data.settings.home,
     inProgress = data.items.filter(i => i.type !== 'interest' && ['Active', 'Improving', 'Researching'].includes(i.status))
       .map(i => ({i, last: lastActivity(i)})).sort((a, b) => String(b.last.at).slice(0, 10).localeCompare(String(a.last.at).slice(0, 10))),
-    lists = stickies().filter(n => !n.archived).slice(0, 4),
+    lists = stickies().filter(n => !n.archived && n.homePinned).slice(0, 4),
     openChecks = data.checkups.filter(c => !c.done).sort((a, b) => a.since.localeCompare(b.since)),
     reading = data.library.filter(b => b.status === 'Reading').length,
     nextCount = inProgress.filter(x => x.i.next).length,
     accounts = data.settings.mail,
     acct = accounts[Math.min(mailTab, accounts.length - 1)],
-    quick = [...QUICK_DEFAULTS, ...data.bookmarks.filter(n => n.pin && safeLink(n.url)).map(n => [n.title, n.url])];
+    quick = [...data.settings.quickLinks.map(n => [n.name, n.url]), ...data.bookmarks.filter(n => n.pin && safeLink(n.url)).map(n => [n.title, n.url])];
   const summary = [
     nextCount ? `${nextCount} next action${nextCount > 1 ? 's' : ''}` : '',
     openChecks.length ? `${openChecks.length} thing${openChecks.length > 1 ? 's' : ''} waiting on other people` : '',
@@ -602,13 +621,14 @@ function renderHome() {
       : `<div class="empty">Make a list for each part of your life, such as work, personal and side projects. <button class="quiet" data-todo-new>+ New list</button></div>`)
     + `</section>`;
 
-  const links = !show.links ? '' : `<section class="card" aria-label="Quick links"><div class="kicker" style="margin-bottom:10px">Quick links</div><div class="qlinks">${quick.filter(v => safeLink(v[1])).map(([t, u]) => `<a href="${esc(safeLink(u))}" target="_blank" rel="noopener noreferrer"><span class="ico" aria-hidden="true">${esc((t.match(/[A-Za-z0-9]/) || ['·'])[0].toUpperCase())}</span>${esc(t)}</a>`).join('')}<a class="more" href="#" data-nav="bookmarks">+ Add</a></div></section>`;
+  const links = !show.links ? '' : `<section class="card" aria-label="Quick links"><div class="cardhead"><div class="kicker">Quick links</div><button class="quiet" data-nav="appearance">Edit links →</button></div><div class="qlinks">${quick.filter(v => safeLink(v[1])).map(([t, u]) => `<a href="${esc(safeLink(u))}" target="_blank" rel="noopener noreferrer"><span class="ico" aria-hidden="true">${esc((t.match(/[A-Za-z0-9]/) || ['·'])[0].toUpperCase())}</span>${esc(t)}</a>`).join('')}<a class="more" href="#" data-nav="bookmarks">+ Add</a></div></section>`;
 
   const checks = !show.checkups ? '' : `<section class="card" aria-label="Check up on"><div class="cardhead"><h2>Check up on</h2><span class="muted tiny">Waiting on other people</span></div>`
     + (openChecks.length ? openChecks.map(c => {
       const d = daysSince(c.since);
       return `<div class="check"><input type="checkbox" data-check-done="${esc(c.id)}" aria-label="Mark ${esc(c.what)} as done"><div><button class="check-what" data-check-edit="${esc(c.id)}">${esc(c.what)}</button><div class="who">${esc([c.who, c.tag].filter(Boolean).join(' · ') || 'No one set')}</div></div><span class="pill ${d > 3 ? 'late' : ''}">${d === 0 ? 'today' : d + (d === 1 ? ' day' : ' days')}</span></div>`;
     }).join('') : '<p class="muted">Nothing waiting. Add a reply, quote or document you’re waiting for.</p>')
+    + (data.checkups.some(c => c.done) ? `<details class="check-history"><summary>Completed follow-ups (${data.checkups.filter(c => c.done).length})</summary>${data.checkups.filter(c => c.done).map(c => `<div class="check"><div><span>${esc(c.what)}</span><div class="who">${esc(c.who || 'Completed')}</div></div><button class="quiet" data-check-restore="${esc(c.id)}">Reopen</button></div>`).join('')}</details>` : '')
     + `<form class="addline" id="checkAdd"><input name="what" placeholder="Waiting for…" aria-label="What you’re waiting for" required><input name="who" placeholder="From whom" aria-label="From whom"><input name="tag" placeholder="Tag" aria-label="Tag" list="checkTags"><button class="primary">Add</button><datalist id="checkTags">${[...new Set(data.checkups.map(c => c.tag).filter(Boolean))].map(t => `<option value="${esc(t)}">`).join('')}</datalist></form></section>`;
 
   $('#page').innerHTML = `<header class="home-hero"><div class="kicker">${esc(new Date().toLocaleDateString('en-GB', {weekday: 'long', day: 'numeric', month: 'long'}))}</div><h1>${esc(greeting())}</h1><p class="muted">${esc(summary || 'A quiet day so far.')}</p></header>`
@@ -846,7 +866,7 @@ function renderSticky() {
     visible = filter === 'Archived' ? all.filter(n => n.archived) : filter === 'Open' ? active.filter(n => !n.tasks.length || n.tasks.some(t => !t.done)) : active;
   $('#page').innerHTML = head('Sticky notes', '', '<button class="primary" data-sticky-new>＋ New note</button>')
     + `<div class="sticky-toolbar"><button class="${filter !== 'Archived' ? 'active' : ''}" data-sticky-filter="All">Board</button><button class="${filter === 'Archived' ? 'active' : ''}" data-sticky-filter="Archived">Archived</button><span class="muted tiny">Saved as you type</span></div><div class="sticky-board">`
-    + visible.map(n => `<article class="sticky" data-paper="${esc(n.id)}" style="--paper:var(--paper-${PAPER[n.color] ? n.color : 'yellow'})"><div class="sticky-top"><button class="drag-paper" aria-label="Drag note to reorder" title="Drag to reorder">⠿</button><div class="paper-colors">${Object.entries(PAPER).map(([c, v]) => `<button title="${c}" aria-label="${c} paper" data-paper-color="${c}" style="--swatch:${v}" class="${n.color === c ? 'chosen' : ''}"></button>`).join('')}</div><button data-sticky-archive="${esc(n.id)}" title="${n.archived ? 'Restore' : 'Archive'}">${n.archived ? 'Restore' : '×'}</button></div><input class="paper-title" aria-label="Note title" data-paper-field="title" value="${esc(n.title)}" placeholder="Title (optional)"><textarea class="paper-body" aria-label="Note text" data-paper-field="body" placeholder="Write something…" rows="4">${esc(n.body)}</textarea><div class="paper-tasks">${n.tasks.map((t, j) => `<div class="sticky-task"><input type="checkbox" aria-label="Complete task" data-paper-check="${j}" ${t.done ? 'checked' : ''}><input class="paper-task ${t.done ? 'done' : ''}" aria-label="Task" data-paper-task="${j}" value="${esc(t.text)}"><button data-paper-remove="${j}" aria-label="Remove task">×</button></div>`).join('')}</div><button class="paper-add" data-paper-add>＋ Checklist item</button><div class="sticky-foot">${itemOpts(n.itemId)}<button data-paper-delete title="Delete note">Delete</button></div></article>`).join('')
+    + visible.map(n => `<article class="sticky" data-paper="${esc(n.id)}" style="--paper:var(--paper-${PAPER[n.color] ? n.color : 'yellow'})"><div class="sticky-top"><button class="drag-paper" aria-label="Drag note to reorder" title="Drag to reorder">⠿</button><div class="paper-colors">${Object.entries(PAPER).map(([c, v]) => `<button title="${c}" aria-label="${c} paper" data-paper-color="${c}" style="--swatch:${v}" class="${n.color === c ? 'chosen' : ''}"></button>`).join('')}</div><button data-sticky-archive="${esc(n.id)}" title="${n.archived ? 'Restore' : 'Archive'}">${n.archived ? 'Restore' : '×'}</button></div><input class="paper-title" aria-label="Note title" data-paper-field="title" value="${esc(n.title)}" placeholder="Title (optional)"><textarea class="paper-body" aria-label="Note text" data-paper-field="body" placeholder="Write something…" rows="4">${esc(n.body)}</textarea><div class="paper-tasks">${n.tasks.map((t, j) => `<div class="sticky-task"><input type="checkbox" aria-label="Complete task" data-paper-check="${j}" ${t.done ? 'checked' : ''}><input class="paper-task ${t.done ? 'done' : ''}" aria-label="Task" data-paper-task="${j}" value="${esc(t.text)}"><button data-paper-remove="${j}" aria-label="Remove task">×</button></div>`).join('')}</div><button class="paper-add" data-paper-add>＋ Checklist item</button><div class="sticky-foot"><label class="row"><input type="checkbox" data-paper-home ${n.homePinned ? 'checked' : ''}> Show on Home</label>${itemOpts(n.itemId)}<button data-paper-delete title="Delete note">Delete</button></div></article>`).join('')
     + `${filter !== 'Archived' ? '<button class="sticky-empty" data-sticky-new aria-label="New sticky note">＋</button>' : ''}</div>`;
   $$('.paper-body').forEach(fitPaper);
 }
@@ -935,22 +955,33 @@ function applyTheme() {
 systemDark?.addEventListener?.('change', () => { applyTheme(); if (page === 'map') renderMap(); });
 
 // The wallpaper stays in this window's own storage: images are too large to save with every keystroke.
-function readWallpaper() {
-  try { return JSON.parse(localStorage.getItem('atlas.appearance') || '{}').image || ''; } catch { return ''; }
-}
-function applyWallpaper() {
-  const image = readWallpaper();
-  document.body.style.backgroundImage = image ? `url(${JSON.stringify(image)})` : '';
-  document.body.classList.toggle('has-wallpaper', !!image);
-}
-function storeWallpaper(image) {
+let wallpaperBlobURL = null;
+async function applyWallpaper() {
+  if (!window.ATLAS_SESSION) return;
   try {
-    let a = {};
-    try { a = JSON.parse(localStorage.getItem('atlas.appearance') || '{}'); } catch {}
-    if (image) a.image = image; else delete a.image;
-    localStorage.setItem('atlas.appearance', JSON.stringify(a));
-    applyWallpaper();
-  } catch { toast('That image is too large to keep. Try one under 2.5 MB.'); }
+    const r = await fetch('/wallpaper', {headers: {'X-Atlas-Session': window.ATLAS_SESSION}});
+    if (r.status === 404) {
+      document.body.style.backgroundImage = '';
+      document.body.classList.remove('has-wallpaper');
+      return;
+    }
+    if (!r.ok) throw Error('Could not read wallpaper');
+    const image = URL.createObjectURL(await r.blob());
+    document.body.style.backgroundImage = 'url("' + image + '")';
+    document.body.classList.add('has-wallpaper');
+    if (wallpaperBlobURL) URL.revokeObjectURL(wallpaperBlobURL);
+    wallpaperBlobURL = image;
+  } catch (e) { toast('Wallpaper could not be loaded from local storage.'); }
+}
+async function storeWallpaper(file) {
+  try {
+    const options = {method: file ? 'PUT' : 'DELETE', headers: {'X-Atlas-Session': window.ATLAS_SESSION}};
+    if (file) { options.headers['Content-Type'] = file.type; options.body = file; }
+    const r = await fetch('/wallpaper', options);
+    if (!r.ok) throw Error('Wallpaper save failed');
+    await applyWallpaper();
+    toast(file ? 'Wallpaper saved on this Mac.' : 'Wallpaper removed.');
+  } catch (e) { toast('Could not save wallpaper. Your previous wallpaper is unchanged.'); }
 }
 
 const HOME_PARTS = [['mail', 'Mail'], ['todo', 'To do lists'], ['projects', 'Projects in progress'], ['links', 'Quick links'], ['checkups', 'Check up on']];
@@ -961,21 +992,20 @@ function renderAppearance() {
     + `<div class="divider"></div><label class="kicker" for="greetName">Name in the greeting</label><input id="greetName" value="${esc(s.name)}" placeholder="Leave empty for no name">`
     + `<div class="divider"></div><div class="kicker">Show on Home</div>${HOME_PARTS.map(([k, l]) => `<label class="row"><input type="checkbox" data-home-part="${k}" ${s.home[k] ? 'checked' : ''}> ${l}</label>`).join('')}`
     + `<div class="divider"></div><div class="kicker">Wallpaper</div><div class="row"><input type="file" id="wallpaper" accept="image/png,image/jpeg,image/webp" aria-label="Choose a wallpaper image"><button id="removeWallpaper">Remove</button></div></section>`
+    + `<section class="card stack"><div class="kicker">Quick links</div><p class="muted">All shortcuts can be changed, reordered or removed.</p>${s.quickLinks.map((q, k) => `<div class="row" data-quick-link-row="${k}"><input data-quick-link-field="name" aria-label="Shortcut name" value="${esc(q.name)}" style="flex:1 1 110px"><input data-quick-link-field="url" aria-label="Shortcut URL" value="${esc(q.url)}" style="flex:2 1 200px"><button data-quick-link-move="${k}" data-quick-link-delta="-1" aria-label="Move up">↑</button><button data-quick-link-move="${k}" data-quick-link-delta="1" aria-label="Move down">↓</button><button data-quick-link-remove="${k}" aria-label="Remove shortcut">×</button></div>`).join('')}<button data-quick-link-add>+ Shortcut</button></section>`
     + `<section class="card stack"><div class="kicker">Email accounts</div><p class="muted" style="margin:0">Each account becomes a tab on Home. Give it a name (for example Work or Personal) and the web address of its inbox.</p><div id="mailRows" class="stack">${s.mail.map((m, k) => `<div class="row" data-mail-row="${k}"><input data-mail-field="name" value="${esc(m.name)}" aria-label="Account name" style="flex:1 1 120px"><input data-mail-field="url" value="${esc(m.url)}" placeholder="https://…" aria-label="Inbox web address" style="flex:2 1 220px"><button class="quiet" data-mail-remove="${k}" aria-label="Remove ${esc(m.name)}">Remove</button></div>`).join('')}</div><div class="row"><button data-mail-add>+ Add account</button></div></section></div>`;
   $('#greetName').oninput = e => { s.name = e.target.value; persist(); };
   $('#wallpaper').onchange = e => {
     const f = e.target.files[0];
     if (!f) return;
     if (f.size > 2500000) return toast('Choose an image under 2.5 MB');
-    const reader = new FileReader();
-    reader.onload = () => storeWallpaper(reader.result);
-    reader.readAsDataURL(f);
+    storeWallpaper(f);
   };
-  $('#removeWallpaper').onclick = () => storeWallpaper('');
+  $('#removeWallpaper').onclick = () => storeWallpaper(null);
 }
 
 function renderSync() {
-  $('#page').innerHTML = head('Local data', 'Your workspace never syncs to GitHub.') + `<div class="panel stack"><h2>Backups</h2><p>Export or restore your local workspace. The desktop launcher saves to a local SQLite database automatically.</p><div class="row"><button id="exportData">Export JSON</button><button id="importData">Import JSON</button><input type="file" id="fileInput" accept=".json" hidden></div><button id="copyPrompt">Copy local update instructions</button></div><div class="panel stack"><h2>GitHub — read only</h2><input id="ghUser" placeholder="GitHub username" aria-label="GitHub username" value="${esc(localStorage.getItem('atlas.github.user') || '')}"><button id="repoSync">Read public repositories</button><div id="repoStatus"></div></div>`;
+  $('#page').innerHTML = head('Local data', 'Your workspace never syncs to GitHub.') + `<div class="panel stack"><h2>Backups</h2><p>Export or restore your local workspace. The desktop launcher saves to a local SQLite database automatically.</p><div class="row"><button id="exportData">Export JSON</button><button id="importData">Import JSON</button><input type="file" id="fileInput" accept=".json" hidden></div><button id="copyPrompt">Copy local update instructions</button></div><div class="panel stack"><h2>GitHub — read only</h2><input id="ghUser" placeholder="GitHub username" aria-label="GitHub username" value="${esc(data.settings.githubUser || '')}"><button id="repoSync">Read public repositories</button><div id="repoStatus"></div></div>`;
   $('#fileInput').onchange = importJSON;
 }
 
@@ -1148,7 +1178,7 @@ async function gh(path) {
 async function syncRepos() {
   const user = $('#ghUser').value.trim(), status = $('#repoStatus'), btn = $('#repoSync');
   if (!/^[A-Za-z0-9-]{1,39}$/.test(user)) { status.textContent = 'Enter a valid GitHub username.'; return; }
-  localStorage.setItem('atlas.github.user', user);
+  data.settings.githubUser = user; persist(true);
   btn.disabled = true;
   status.textContent = 'Reading public repositories…';
   try {
@@ -1201,7 +1231,7 @@ function newTodoList() {
   modal('New list', field('Name', inp('title', '', true)), f => {
     const title = String(f.get('title')).trim();
     if (!title) throw Error('Give the list a name.');
-    stickies().unshift({id: uid(), title, body: '', itemId: '', color: Object.keys(PAPER)[stickies().length % 4], tasks: [], archived: false, createdAt: now(), updatedAt: now()});
+    stickies().unshift({id: uid(), title, body: '', itemId: '', color: Object.keys(PAPER)[stickies().length % 4], tasks: [], homePinned: false, archived: false, createdAt: now(), updatedAt: now()});
     save();
   });
 }
@@ -1323,7 +1353,11 @@ $('#content').addEventListener('click', e => {
   else if (d.mailTab) { mailTab = Number(d.mailTab); renderHome(); }
   else if ('todoNew' in d) newTodoList();
   else if (d.checkEdit) editCheckup(d.checkEdit);
+  else if (d.checkRestore) { const c = data.checkups.find(x => x.id === d.checkRestore); if (c) { c.done = false; delete c.doneAt; save(); } }
   else if (d.themeSet) { data.settings.theme = d.themeSet; applyTheme(); save(); }
+  else if ('quickLinkAdd' in d) { data.settings.quickLinks.push({id: uid(), name: 'New shortcut', url: ''}); save(); }
+  else if (d.quickLinkRemove !== undefined) { data.settings.quickLinks.splice(Number(d.quickLinkRemove), 1); save(); }
+  else if (d.quickLinkMove !== undefined) { const idx = Number(d.quickLinkMove), delta = Number(d.quickLinkDelta), to = idx + delta; const links = data.settings.quickLinks; if (to >= 0 && to < links.length) { links.splice(to, 0, links.splice(idx, 1)[0]); save(); } }
   else if ('mailAdd' in d) { data.settings.mail.push({id: uid(), name: 'New account', url: ''}); save(); $$('[data-mail-field="name"]').pop()?.select(); }
   else if (d.mailRemove) { data.settings.mail.splice(Number(d.mailRemove), 1); mailTab = 0; save(); }
   else if ('stickyNew' in d) editSticky();
@@ -1399,6 +1433,7 @@ $('#content').addEventListener('input', e => {
     } else paper.tasks[Number(d.paperTask)].text = el.value;
     return paperSave(paper);
   }
+  if (d.quickLinkField) { const row = el.closest('[data-quick-link-row]'); const item = data.settings.quickLinks[Number(row?.dataset.quickLinkRow)]; if (item) { item[d.quickLinkField] = el.value; persist(); } return; }
   if (d.mailField) {
     const m = data.settings.mail[Number(el.closest('[data-mail-row]').dataset.mailRow)];
     if (m) { m[d.mailField] = el.value; persist(); }
@@ -1425,6 +1460,7 @@ $('#content').addEventListener('change', e => {
   }
   const n = paperRecord(el);
   if (!n) return;
+  if (d.paperHome !== undefined) { n.homePinned = el.checked; paperSave(n); return; }
   if (d.paperCheck !== undefined) {
     n.tasks[Number(d.paperCheck)].done = el.checked;
     el.parentElement.querySelector('.paper-task')?.classList.toggle('done', el.checked);

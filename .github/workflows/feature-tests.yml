@@ -1,0 +1,24 @@
+name: Atlas development branch checks
+on:
+  push:
+    branches: [atlas-foundation-0.6.1]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run local-data and security tests
+        run: |
+          python3 -m unittest discover -s Tests -v
+          python3 -m py_compile Resources/start.py
+          bash -n Resources/apply-update.sh
+          bash -n install.sh
+      - name: Compile unchanged signed-update-compatible native shell
+        run: |
+          xcrun swiftc -O Sources/Atlas.swift -framework Cocoa -framework WebKit -o /tmp/atlas-dev-smoke
+          xcrun swiftc -O Sources/SignRelease.swift -o /tmp/atlas-sign-dev-smoke
