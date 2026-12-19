@@ -41,11 +41,12 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install browser test dependencies
         run: |
-          python3 -m pip install --disable-pip-version-check playwright
-          python3 -m playwright install chromium
+          python3 -m venv /tmp/atlas-browser-venv
+          /tmp/atlas-browser-venv/bin/python -m pip install --disable-pip-version-check playwright
+          /tmp/atlas-browser-venv/bin/python -m playwright install chromium
       - name: Run Atlas click-through and data-preservation checks
         timeout-minutes: 6
-        run: python3 -u Tests/ui_check.py /tmp/atlas-ui-check
+        run: /tmp/atlas-browser-venv/bin/python -u Tests/ui_check.py /tmp/atlas-ui-check
   native:
     runs-on: macos-latest
     timeout-minutes: 7
