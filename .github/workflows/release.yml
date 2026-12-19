@@ -1,13 +1,6 @@
 name: Publish signed Atlas software update
+# A release is published only after the owner explicitly starts this workflow.
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'VERSION'
-      - 'Sources/**'
-      - 'Resources/**'
-      - 'Tests/**'
-      - '.github/workflows/release.yml'
   workflow_dispatch:
 
 permissions:
