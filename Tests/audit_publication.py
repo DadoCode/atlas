@@ -1,17 +1,89 @@
-"""Fail-closed checks on the public Atlas software source and future update assets."""
+"""Fail-closed checks for accidentally published Atlas data and identifiers.
+
+The private denylist is NEVER stored in Git. Supply ATLAS_PRIVATE_TERMS in
+GitHub Actions, or create an ignored .atlas-private-terms file for local use.
+One case-insensitive literal term per line. Blank lines and # comments ignored.
+Do not echo terms to logs or exception messages.
+"""
 from pathlib import Path
-import re
-root = Path(__file__).resolve().parents[1]
-required = [root/'Sources/Atlas.swift', root/'Resources/Atlas.html', root/'Resources/start.py', root/'Resources/Atlas.icns']
-for p in required:
-    assert p.is_file(), f'Missing release file: {p}'
-for p in root.rglob('*'):
-    if not p.is_file() or any(d in p.parts for d in ('__pycache__','.git','dist','build')): continue
-    relative = p.relative_to(root)
-    text = str(relative).lower()
-    assert not any(bad in text for bad in ('workspace.json','.sqlite','.db','.env','.pem','.p12','.p8','backup','personal-starter','signing-secret','private-key')), f'Private file in source: {relative}'
-html=(root/'Resources/Atlas.html').read_text(encoding='utf-8')
-for forbidden in ('magnusdado', 'dadothegk','nasrallah','khomeini','khamenei','ibrahim aqil','mohamad abadi','jeddah','beirut','juventus','barcelona','bns real estate'):
-    assert forbidden not in html.lower(), f'User-specific content in public interface: {forbidden}'
-assert 'window.ATLAS_LOCAL_DATA' in html
-print('Public-source scan passed (not a substitute for manual review).')
+import os
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+PRIVATE_FILE = ROOT / ".atlas-private-terms"
+REQUIRED = (
+    "Sources/Atlas.swift",
+    "Resources/Atlas.html",
+    "Resources/start.py",
+    "Resources/Atlas.icns",
+)
+BLOCKED_NAMES = (
+    "workspace.json", ".sqlite", ".db", ".env", ".pem", ".p12", ".p8",
+    "backup", "personal-starter", "signing-secret", "private-key",
+)
+TEXT_EXTENSIONS = {
+    ".html", ".htm", ".js", ".mjs", ".ts", ".tsx", ".jsx", ".py",
+    ".swift", ".sh", ".md", ".txt", ".json", ".yaml", ".yml",
+    ".css", ".toml", ".xml", ".csv", ".svg", ".gitignore",
+}
+
+
+def fail(message):
+    raise SystemExit("Atlas publication blocked: " + message)
+
+
+def private_terms():
+    # An explicitly configured empty secret must NOT fall back silently.
+    if "ATLAS_PRIVATE_TERMS" in os.environ:
+        source = os.environ["ATLAS_PRIVATE_TERMS"]
+    elif PRIVATE_FILE.is_file():
+        source = PRIVATE_FILE.read_text(encoding="utf-8")
+    else:
+        fail("private terms are not configured (ATLAS_PRIVATE_TERMS or local ignored file).")
+    terms = []
+    for line in source.splitlines():
+        term = line.strip()
+        if term and not term.startswith("#"):
+            terms.append(term.casefold())
+    if not terms:
+        fail("the private-terms list is empty.")
+    return tuple(terms)
+
+
+def files_to_scan():
+    for path in ROOT.rglob("*"):
+        if not path.is_file():
+            continue
+        relative = path.relative_to(ROOT)
+        if relative == Path(".atlas-private-terms"):
+            continue
+        if any(part in {".git", ".atlas", "__pycache__", "dist", "build", ".venv", "node_modules"} for part in relative.parts):
+            continue
+        yield path, relative
+
+
+def main():
+    terms = private_terms()  # No secret = no publishing.
+    for name in REQUIRED:
+        if not (ROOT / name).is_file():
+            fail("a required application source file is missing.")
+    for path, relative in files_to_scan():
+        filename = relative.as_posix().casefold()
+        if any(bad in filename for bad in BLOCKED_NAMES):
+            fail("a path matches a private-file pattern.")
+        if relative.suffix.lower() not in TEXT_EXTENSIONS and path.name != ".gitignore":
+            continue
+        try:
+            content = path.read_text(encoding="utf-8").casefold()
+        except (UnicodeError, OSError):
+            fail("a source text file could not be inspected.")
+        if any(term in filename or term in content for term in terms):
+            fail("private content was detected in the source tree.")
+    html = (ROOT / "Resources/Atlas.html").read_text(encoding="utf-8")
+    if "window.ATLAS_LOCAL_DATA" not in html:
+        fail("the expected local-storage integration was not found.")
+    print("Atlas publication scan passed (heuristic safeguard, not a full privacy audit).")
+
+
+if __name__ == "__main__":
+    main()

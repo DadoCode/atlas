@@ -23,3 +23,6 @@ dist/
 # Never publish release-signing credentials
 *Signing-Secret*
 *.secret
+
+# Local-only terms used by publication privacy audit (never commit)
+.atlas-private-terms
