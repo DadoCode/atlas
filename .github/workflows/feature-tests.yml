@@ -10,9 +10,11 @@ permissions:
 jobs:
   test:
     runs-on: macos-latest
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - name: Run local-data and security tests
+        timeout-minutes: 5
         run: |
           python3 -m unittest discover -s Tests -v
           python3 -m py_compile Resources/start.py

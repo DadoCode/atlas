@@ -352,7 +352,7 @@ function validate(d) {
     n.color = String(n.color || 'yellow');
     n.archived = !!n.archived;
     // First upgrade: keep the first four visible notes pinned, without reordering any records.
-    if (typeof n.homePinned !== 'boolean') n.homePinned = d.stickies.filter(x => !x.archived).indexOf(n) < 4;
+    if (typeof n.homePinned !== 'boolean') n.homePinned = !n.archived && d.stickies.filter(x => !x.archived).indexOf(n) < 4;
   }
   for (const k of ['bookmarks', 'library', 'media']) if (!Array.isArray(d[k])) d[k] = [];
   if (!d.widgets || typeof d.widgets !== 'object') d.widgets = {links: true, chess: true, library: true};
@@ -594,7 +594,7 @@ function renderHome() {
   const show = data.settings.home,
     inProgress = data.items.filter(i => i.type !== 'interest' && ['Active', 'Improving', 'Researching'].includes(i.status))
       .map(i => ({i, last: lastActivity(i)})).sort((a, b) => String(b.last.at).slice(0, 10).localeCompare(String(a.last.at).slice(0, 10))),
-    lists = stickies().filter(n => !n.archived && n.homePinned).slice(0, 4),
+    lists = stickies().filter(n => !n.archived && n.homePinned),
     openChecks = data.checkups.filter(c => !c.done).sort((a, b) => a.since.localeCompare(b.since)),
     reading = data.library.filter(b => b.status === 'Reading').length,
     nextCount = inProgress.filter(x => x.i.next).length,
