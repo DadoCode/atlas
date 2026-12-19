@@ -1,6 +1,6 @@
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from pathlib import Path
-import json, secrets, webbrowser, os, sqlite3, datetime, argparse, fcntl, sys
+import json, secrets, webbrowser, os, sqlite3, datetime, argparse, fcntl, sys, shutil
 from urllib.parse import urlsplit, parse_qs
 root=Path(__file__).resolve().parent
 parser=argparse.ArgumentParser();parser.add_argument('--no-browser',action='store_true');parser.add_argument('--port',type=int,default=8765);args=parser.parse_args()
@@ -32,6 +32,12 @@ if not conn.execute('SELECT 1 FROM workspace').fetchone():
 backups=home/'backups';backups.mkdir(exist_ok=True);backup=backups/(datetime.date.today().isoformat()+'.sqlite3')
 if not backup.exists():
  with sqlite3.connect(backup) as dest: conn.backup(dest)
+# Wallpaper is intentionally outside SQLite; make a private, dated companion copy.
+wallpaper_source=home/'wallpaper.bin'
+wallpaper_backup=backups/(datetime.date.today().isoformat()+'.wallpaper.bin')
+if wallpaper_source.is_file() and not wallpaper_backup.exists():
+ shutil.copyfile(wallpaper_source,wallpaper_backup)
+ os.chmod(wallpaper_backup,0o600)
 token=secrets.token_urlsafe(32)
 wallpaper=home/'wallpaper.bin'
 def valid_wallpaper(content, mime):

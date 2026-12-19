@@ -34,6 +34,18 @@ jobs:
       - name: Authenticated UI and wallpaper tests
         timeout-minutes: 3
         run: python3 -u -m unittest discover -s Tests -p 'test_security_boundary.py' -v
+  browser:
+    runs-on: macos-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install browser test dependencies
+        run: |
+          python3 -m pip install --disable-pip-version-check playwright
+          python3 -m playwright install chromium
+      - name: Run Atlas click-through and data-preservation checks
+        timeout-minutes: 6
+        run: python3 -u Tests/ui_check.py /tmp/atlas-ui-check
   native:
     runs-on: macos-latest
     timeout-minutes: 7
