@@ -84,6 +84,18 @@ h1,h2,h3{margin:0;font-weight:600}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}
 .itemcard{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;display:flex;flex-direction:column;gap:10px;cursor:pointer;min-height:170px}
 .itemcard:hover{border-color:var(--line-strong);box-shadow:var(--shadow)}
+/* Dense project browser: status and next action should be readable without giant cards. */
+.project-list{display:flex;flex-direction:column;gap:8px}
+.project-row{width:100%;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:12px 15px;text-align:left;display:grid;grid-template-columns:minmax(190px,1.1fr) minmax(190px,1.4fr) auto;align-items:center;gap:14px;cursor:pointer;color:var(--text)}
+.project-row:hover{border-color:var(--line-strong);box-shadow:var(--shadow)}
+.project-row .project-main,.project-row .project-next{min-width:0}
+.project-row .project-main strong,.project-row .project-next span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.project-row .project-next{font-size:13px;color:var(--muted)}
+.project-row .project-next span{color:var(--text)}
+.project-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0 16px}
+.project-controls input,.project-controls select{min-width:160px;flex:1;max-width:320px;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text)}
+.project-row .project-side{display:flex;gap:9px;align-items:center}
+@media(max-width:780px){.project-row{grid-template-columns:1fr;gap:7px}.project-row .project-side{justify-content:space-between}}
 .itemcard h2{font-size:16px}
 .itemcard .description{margin:0;color:var(--muted);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .item-date{margin-top:auto}
@@ -363,6 +375,8 @@ function validate(d) {
     c.tag = String(c.tag || '');
     c.since = String(c.since || today()).slice(0, 10);
     c.done = !!c.done;
+    c.itemId = String(c.itemId || '');
+    c.doneAt = String(c.doneAt || '');
   }
   // 0.6: settings that used to live only in this window's storage now travel with the workspace and its backups.
   const s = d.settings && typeof d.settings === 'object' ? d.settings : {};
@@ -471,7 +485,7 @@ const PAGE_LABELS = {
 const PAGE_IDS = SECTIONS.flatMap(s => s[2]);
 const sectionOf = p => p === 'detail' ? (itemBy(selected)?.type === 'interest' ? 'collections' : 'projects') : (SECTIONS.find(s => s[2].includes(p)) || SECTIONS[0])[0];
 
-let page = 'home', selected = '', filter = 'All', query = '', modalReturn = null;
+let page = 'home', selected = '', filter = 'All', query = '', modalReturn = null, projectSearch = '', projectRegion = 'All';
 
 function go(p) {
   page = p;
@@ -626,10 +640,10 @@ function renderHome() {
   const checks = !show.checkups ? '' : `<section class="card" aria-label="Check up on"><div class="cardhead"><h2>Check up on</h2><span class="muted tiny">Waiting on other people</span></div>`
     + (openChecks.length ? openChecks.map(c => {
       const d = daysSince(c.since);
-      return `<div class="check"><input type="checkbox" data-check-done="${esc(c.id)}" aria-label="Mark ${esc(c.what)} as done"><div><button class="check-what" data-check-edit="${esc(c.id)}">${esc(c.what)}</button><div class="who">${esc([c.who, c.tag].filter(Boolean).join(' · ') || 'No one set')}</div></div><span class="pill ${d > 3 ? 'late' : ''}">${d === 0 ? 'today' : d + (d === 1 ? ' day' : ' days')}</span></div>`;
+      return `<div class="check"><input type="checkbox" data-check-done="${esc(c.id)}" aria-label="Mark ${esc(c.what)} as done"><div><button class="check-what" data-check-edit="${esc(c.id)}">${esc(c.what)}</button><div class="who">${esc([c.who, c.tag, itemBy(c.itemId)?.title].filter(Boolean).join(' · ') || 'No one set')}</div></div><span class="pill ${d > 3 ? 'late' : ''}">${d === 0 ? 'today' : d + (d === 1 ? ' day' : ' days')}</span></div>`;
     }).join('') : '<p class="muted">Nothing waiting. Add a reply, quote or document you’re waiting for.</p>')
-    + (data.checkups.some(c => c.done) ? `<details class="check-history"><summary>Completed follow-ups (${data.checkups.filter(c => c.done).length})</summary>${data.checkups.filter(c => c.done).map(c => `<div class="check"><div><span>${esc(c.what)}</span><div class="who">${esc(c.who || 'Completed')}</div></div><button class="quiet" data-check-restore="${esc(c.id)}">Reopen</button></div>`).join('')}</details>` : '')
-    + `<form class="addline" id="checkAdd"><input name="what" placeholder="Waiting for…" aria-label="What you’re waiting for" required><input name="who" placeholder="From whom" aria-label="From whom"><input name="tag" placeholder="Tag" aria-label="Tag" list="checkTags"><button class="primary">Add</button><datalist id="checkTags">${[...new Set(data.checkups.map(c => c.tag).filter(Boolean))].map(t => `<option value="${esc(t)}">`).join('')}</datalist></form></section>`;
+    + (data.checkups.some(c => c.done) ? `<details class="check-history"><summary>Completed follow-ups (${data.checkups.filter(c => c.done).length})</summary>${data.checkups.filter(c => c.done).map(c => `<div class="check"><div><span>${esc(c.what)}</span><div class="who">${esc([c.who, itemBy(c.itemId)?.title, c.doneAt ? 'Finished ' + String(c.doneAt).slice(0,10) : ''].filter(Boolean).join(' · ') || 'Completed')}</div></div><button class="quiet" data-check-restore="${esc(c.id)}">Reopen</button></div>`).join('')}</details>` : '')
+    + `<form class="addline" id="checkAdd"><input name="what" placeholder="Waiting for…" aria-label="What you’re waiting for" required><input name="who" placeholder="From whom" aria-label="From whom"><input name="tag" placeholder="Tag" aria-label="Tag" list="checkTags"><select name="itemId" aria-label="Related project"><option value="">No project</option>${data.items.filter(i => i.type !== "interest").map(i => `<option value="${esc(i.id)}">${esc(i.title)}</option>`).join("")}</select><button class="primary">Add</button><datalist id="checkTags">${[...new Set(data.checkups.map(c => c.tag).filter(Boolean))].map(t => `<option value="${esc(t)}">`).join('')}</datalist></form></section>`;
 
   $('#page').innerHTML = `<header class="home-hero"><div class="kicker">${esc(new Date().toLocaleDateString('en-GB', {weekday: 'long', day: 'numeric', month: 'long'}))}</div><h1>${esc(greeting())}</h1><p class="muted">${esc(summary || 'A quiet day so far.')}</p></header>`
     + `<div class="home-grid"><div class="home-col">${mail}${todo}</div><div class="home-col">${projects}${links}${checks}</div></div>`;
@@ -638,7 +652,7 @@ function renderHome() {
     e.preventDefault();
     const f = new FormData(form), what = String(f.get('what')).trim();
     if (!what) return;
-    data.checkups.push({id: uid(), what, who: String(f.get('who')).trim(), tag: String(f.get('tag')).trim(), since: today(), done: false, createdAt: now()});
+    data.checkups.push({id: uid(), what, who: String(f.get('who')).trim(), tag: String(f.get('tag')).trim(), itemId: itemBy(String(f.get('itemId') || ''))?.id || '', since: today(), done: false, createdAt: now()});
     save();
     $('#checkAdd input[name=what]')?.focus();
   };
@@ -838,9 +852,24 @@ function bindMapGestures() {
 
 function renderItems(type) {
   const all = data.items.filter(i => type === 'project' ? i.type !== 'interest' : i.type === 'interest'),
-    items = all.filter(i => filter === 'All' || i.status === filter);
-  $('#page').innerHTML = head(type === 'project' ? 'Your projects' : 'Your interests', type === 'project' ? 'Keep track of what you are building, exploring or leaving behind.' : 'A space for things you enjoy, without turning them into work.', `<button class="primary" data-new="${type}">＋ ${type === 'project' ? 'Project' : 'Interest'}</button>`)
-    + `<div class="filters">${['All', ...new Set(all.map(i => i.status))].map(s => `<button data-filter="${esc(s)}" class="${filter === s ? 'selected' : ''}">${esc(s)}</button>`).join('')}</div><div class="cards">${items.map(itemCard).join('')}</div>${!items.length ? '<div class="empty">Nothing here yet.</div>' : ''}`;
+    items = all.filter(i => (filter === 'All' || i.status === filter) && (type !== 'project' || projectRegion === 'All' || i.region === projectRegion)
+      && (type !== 'project' || [i.title, i.next, i.description].join(' ').toLowerCase().includes(projectSearch.toLowerCase()))),
+    projectRows = items.map(i => `<button class="project-row" data-open="${esc(i.id)}"><div class="project-main"><strong>${esc(i.title)}</strong><span class="tiny muted">${esc(regionOf(i).name)} · ${esc(i.type)}</span></div><div class="project-next"><span>${esc(i.next || 'No next action set')}</span><span class="tiny muted">Last activity: ${esc(ago(lastActivity(i).at))}</span></div><div class="project-side">${chip(i.status)}<span class="tiny muted">Open →</span></div></button>`).join('');
+  $('#page').innerHTML = head(type === 'project' ? 'Your projects' : 'Your interests', type === 'project' ? 'Statuses, next actions and recent activity in one place.' : 'A space for things you enjoy, without turning them into work.', `<button class="primary" data-new="${type}">＋ ${type === 'project' ? 'Project' : 'Interest'}</button>`)
+    + `<div class="filters">${['All', ...new Set(all.map(i => i.status))].map(s => `<button data-filter="${esc(s)}" class="${filter === s ? 'selected' : ''}">${esc(s)}</button>`).join('')}</div>`
+    + (type === 'project' ? `<div class="project-controls"><input id="projectSearch" placeholder="Search projects and next actions" aria-label="Search projects" value="${esc(projectSearch)}"><select id="projectRegion" aria-label="Filter projects by area"><option value="All">All areas</option>${REGIONS.map(r => `<option value="${esc(r.id)}" ${projectRegion === r.id ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select><span class="muted tiny">${items.length} of ${all.length}</span></div><div class="project-list">${projectRows}</div>` : `<div class="cards">${items.map(itemCard).join('')}</div>`)
+    + (!items.length ? '<div class="empty">No matching entries. Try another filter.</div>' : '');
+  if (type === 'project') {
+    $('#projectSearch').oninput = e => {
+      const value = e.target.value;
+      const index = e.target.selectionStart;
+      projectSearch = value;
+      renderItems('project');
+      $('#projectSearch').focus();
+      $('#projectSearch').setSelectionRange(index, index);
+    };
+    $('#projectRegion').onchange = e => { projectRegion = e.target.value; renderItems('project'); };
+  }
 }
 
 function renderDetail() {
@@ -879,10 +908,7 @@ function renderDirection() {
   const active = data.items.filter(i => ['Active', 'Improving', 'Researching', 'Exploring'].includes(i.status));
   $('#page').innerHTML = head('Where you are heading', 'Your latest considered direction, not a productivity score.', '<button class="primary" id="editDirection">Edit direction</button>')
     + `<div class="panel stack" style="margin-bottom:14px"><div class="eyebrow">Current interpretation · ${esc(data.direction.updatedAt.slice(0, 10))}</div><h2>What is emerging</h2><p class="direction-text">${esc(data.direction.summary || 'No direction recorded yet.')}</p><div class="divider"></div><div class="smallheading">What to explore next</div><p class="direction-text muted">${esc(data.direction.next || 'No next direction recorded.')}</p></div>`
-    + `<div class="panel stack"><div class="eyebrow">Current workspace activity · based on recorded statuses</div>${REGIONS.map(r => {
-      const n = active.filter(i => i.region === r.id).length;
-      return `<div class="row" style="display:grid;grid-template-columns:110px 1fr 25px"><span>${esc(r.name)}</span><div style="height:6px;background:#e1dfd9;border-radius:8px"><div style="width:${active.length ? n / active.length * 100 : 0}%;height:6px;background:${r.color};border-radius:8px"></div></div><span class="tiny muted">${n}</span></div>`;
-    }).join('')}<p class="tiny muted">Counts of active, improving, researching and exploring entries. Not a measure of interest intensity or actual time spent.</p></div>`;
+    + `<div class="panel stack"><div class="eyebrow">Active work by area · ${active.length} entries</div>${REGIONS.map(r => { const matching = active.filter(i => i.region === r.id); return matching.length ? `<div class="row between"><span>${esc(r.name)}</span><span class="muted tiny">${matching.length} entries</span></div>` : ''; }).join('')}<p class="muted tiny">An overview of what is in progress, not a productivity score.</p></div>`;
 }
 
 function renderMail() {
@@ -1035,7 +1061,7 @@ function findPaper(id) {
 function editItem(id, type = 'project') {
   const old = itemBy(id),
     i = old || {title: '', type, region: type === 'interest' ? 'life' : 'tech', status: type === 'interest' ? 'Exploring' : 'Idea', description: '', next: '', links: [], related: []};
-  modal(old ? 'Edit place' : 'Discover a new place', `<div class="formgrid">${field('Name', inp('title', i.title, true), true)}${field('Type', sel('type', [['project', 'Project'], ['interest', 'Interest'], ['idea', 'Idea']], i.type))}${field('Territory', sel('region', REGIONS.map(r => [r.id, r.name]), i.region))}${field('Status', sel('status', STATUSES.map(s => [s, s]), i.status), true)}${field('Description', area('description', i.description), true)}${field('Next direction', area('next', i.next, 2), true)}${field('Links (one per line)', area('links', i.links.join('\n'), 2), true)}${field('Connections (hold Ctrl / Cmd to select multiple)', `<select name="related" multiple size="4">${data.items.filter(x => x.id !== id).map(x => `<option value="${esc(x.id)}" ${i.related.includes(x.id) ? 'selected' : ''}>${esc(x.title)}</option>`).join('')}</select>`, true)}</div>`, f => {
+  modal(old ? 'Edit entry' : 'Add an entry', `<div class="formgrid">${field('Name', inp('title', i.title, true), true)}${field('Type', sel('type', [['project', 'Project'], ['interest', 'Interest'], ['idea', 'Idea']], i.type))}${field('Area', sel('region', REGIONS.map(r => [r.id, r.name]), i.region))}${field('Status', sel('status', STATUSES.map(s => [s, s]), i.status), true)}${field('Description', area('description', i.description), true)}${field('Next action', area('next', i.next, 2), true)}${field('Links (one per line)', area('links', i.links.join('\n'), 2), true)}${field('Connections (hold Ctrl / Cmd to select multiple)', `<select name="related" multiple size="4">${data.items.filter(x => x.id !== id).map(x => `<option value="${esc(x.id)}" ${i.related.includes(x.id) ? 'selected' : ''}>${esc(x.title)}</option>`).join('')}</select>`, true)}</div>`, f => {
     const title = String(f.get('title')).trim();
     if (!title) throw Error('Name cannot be empty.');
     const next = {...old, id: old?.id || uid(), title, type: f.get('type'), region: f.get('region'), status: f.get('status'), description: String(f.get('description')), next: String(f.get('next')), links: String(f.get('links')).split('\n').map(s => s.trim()).filter(Boolean), related: f.getAll('related'), createdAt: old?.createdAt || today(), updatedAt: today()};
@@ -1048,7 +1074,7 @@ function editItem(id, type = 'project') {
     }
     selected = next.id;
     save();
-    toast('Place saved.');
+    toast('Entry saved.');
   }, old ? () => {
     data.items = data.items.filter(x => x.id !== id);
     data.items.forEach(x => x.related = x.related.filter(y => y !== id));
@@ -1056,7 +1082,7 @@ function editItem(id, type = 'project') {
     data.events.forEach(e => { if (e.itemId === id) e.itemId = ''; });
     selected = data.items[0]?.id || '';
     save();
-    toast('Place removed. Notes and history retained.');
+    toast('Entry removed. Notes and history retained.');
   } : null);
 }
 
@@ -1220,10 +1246,10 @@ async function syncRepos() {
 function editCheckup(id) {
   const c = data.checkups.find(x => x.id === id);
   if (!c) return;
-  modal('Waiting on', `<div class="formgrid">${field('What', inp('what', c.what, true), true)}${field('From whom', inp('who', c.who))}${field('Tag', inp('tag', c.tag))}${field('Waiting since', `<input name="since" type="date" value="${esc(c.since)}" required>`)}</div>`, f => {
+  modal('Waiting on', `<div class="formgrid">${field('What', inp('what', c.what, true), true)}${field('From whom', inp('who', c.who))}${field('Tag', inp('tag', c.tag))}${field('Related project', sel('itemId', [['', 'No project'], ...data.items.filter(i => i.type !== 'interest').map(i => [i.id, i.title])], c.itemId || ''))}${field('Waiting since', `<input name="since" type="date" value="${esc(c.since)}" required>`)}</div>`, f => {
     const what = String(f.get('what')).trim();
     if (!what) throw Error('Say what you are waiting for.');
-    Object.assign(c, {what, who: String(f.get('who')).trim(), tag: String(f.get('tag')).trim(), since: String(f.get('since') || c.since)});
+    Object.assign(c, {what, who: String(f.get('who')).trim(), tag: String(f.get('tag')).trim(), itemId: itemBy(String(f.get('itemId') || ''))?.id || '', since: String(f.get('since') || c.since)});
     save();
   }, () => { data.checkups = data.checkups.filter(x => x.id !== id); save(); });
 }

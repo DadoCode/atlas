@@ -50,6 +50,15 @@ async def flows(page):
     if await crumb.count():
         await crumb.click()
         await check('breadcrumb returns to projects', "page === 'projects'")
+    # Projects use compact, searchable rows, preserving status and next action.
+    await page.evaluate("go('projects')")
+    await check('dense project rows visible', "!!document.querySelector('.project-row[data-open=\"p-site\"]')")
+    await page.fill('#projectSearch', 'Write the about page')
+    await check('search matches next action', "document.querySelectorAll('.project-row').length === 1 && !!document.querySelector('[data-open=\"p-site\"]')")
+    await page.fill('#projectSearch', '')
+    await page.select_option('#projectRegion', 'business')
+    await check('area filter limits project rows', "document.querySelectorAll('.project-row').length > 0 && [...document.querySelectorAll('.project-row')].every(n => data.items.find(i => i.id === n.dataset.open)?.region === 'business')")
+    await page.select_option('#projectRegion', 'All')
     # Clicking a map node keeps the neural map and shows the node.
     await page.evaluate("go('map')")
     node = page.locator('[data-map-node="p-site"] circle.core')
@@ -77,11 +86,17 @@ async def flows(page):
     form = page.locator('#checkAdd')
     if await form.count():
         await page.fill('#checkAdd input[name=what]', 'Flow test reply')
+        await page.select_option('#checkAdd select[name=itemId]', 'p-site')
         await page.click('#checkAdd button')
+        await check('follow-up linked to project', "data.checkups.some(c => c.what === 'Flow test reply' && c.itemId === 'p-site')")
         await check('check-up added', "data.checkups.some(c => c.what === 'Flow test reply' && !c.done)")
         cid = await page.evaluate("data.checkups.find(c => c.what === 'Flow test reply').id")
         await page.click(f'[data-check-done="{cid}"]')
         await check('check-up marked done', "data.checkups.find(c => c.what === 'Flow test reply').done === true")
+        await check('completed follow-up shown', "!!document.querySelector('.check-history [data-check-restore]')")
+        await page.click(f'[data-check-restore="{cid}"]')
+        await check('completed follow-up reopened', "data.checkups.find(c => c.what === 'Flow test reply').done === false")
+
         await page.evaluate("data.checkups = data.checkups.filter(c => c.what !== 'Flow test reply'); save()")
     # Linking two items from the map saves a real link.
     await page.evaluate("selected = ''; go('map'); selectMapNode('p-garden')")
