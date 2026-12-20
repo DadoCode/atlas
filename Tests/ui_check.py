@@ -78,9 +78,19 @@ async def flows(page):
     await page.click('#mapLink button')
     await check('project can link to book', "data.connections.some(c => c.a === 'p-site' && c.b === 'book:b-1' && c.label === 'inspired by')")
     await check('linked book has node', "!!document.querySelector('[data-map-node=\"book:b-1\"]')")
+    await page.evaluate("showItem('p-site')")
+    await check('connection shown on project page', "document.querySelector('.project-meta')?.textContent.includes('Sample Book One')")
     await page.evaluate("selectMapNode('book:b-1')")
+
     await page.click('[data-map-remove="p-site"]')
     await check('cross-kind unlink preserves book', "data.library.some(b => b.id === 'b-1') && !data.connections.some(c => c.a === 'p-site' && c.b === 'book:b-1')")
+    # Book topics accept user-defined values while keeping existing book metadata.
+    await page.evaluate("go('library')")
+    await page.click('[data-book-topic="b-1"]')
+    await page.fill('#editor input[name=topic]', 'Environmental history')
+    await page.click('#editor button[type=submit]')
+    await check('custom book topic saved', "data.library.find(b => b.id === 'b-1').category === 'Environmental history'")
+    await page.evaluate("data.library.find(b => b.id === 'b-1').category = 'Philosophy & religion'; save()")
     # Clicking a map node keeps the neural map and shows the node.
     await page.evaluate("go('map')")
     node = page.locator('[data-map-node="p-site"] circle.core')
