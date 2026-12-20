@@ -94,6 +94,7 @@ async def flows(page):
         await page.click(f'[data-check-done="{cid}"]')
         await check('check-up marked done', "data.checkups.find(c => c.what === 'Flow test reply').done === true")
         await check('completed follow-up shown', "!!document.querySelector('.check-history [data-check-restore]')")
+        await page.click('.check-history summary')
         await page.click(f'[data-check-restore="{cid}"]')
         await check('completed follow-up reopened', "data.checkups.find(c => c.what === 'Flow test reply').done === false")
 
