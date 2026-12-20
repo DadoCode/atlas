@@ -59,6 +59,38 @@ async def flows(page):
     await page.select_option('#projectRegion', 'business')
     await check('area filter limits project rows', "document.querySelectorAll('.project-row').length > 0 && [...document.querySelectorAll('.project-row')].every(n => data.items.find(i => i.id === n.dataset.open)?.region === 'business')")
     await page.select_option('#projectRegion', 'All')
+    # Custom areas are editable without renaming or deleting existing records.
+    await page.evaluate("go('appearance')")
+    await page.click('[data-topic-add]')
+    await page.fill('#editor input[name=topicName]', 'My own research')
+    await page.click('#editor button[type=submit]')
+    await check('custom area created', "REGIONS.some(r => r.name === 'My own research') && data.settings.topics.some(r => r.name === 'My own research')")
+    await page.click('[data-topic-rename]')
+    # Rename the first legacy area; its identifier and assignments stay intact.
+    await page.fill('#editor input[name=topicName]', 'Technology & software')
+    await page.click('#editor button[type=submit]')
+    await check('area rename preserves assignments', "itemBy('p-site').region === 'tech' && regionOf(itemBy('p-site')).name === 'Technology & software'")
+    await page.evaluate("REGIONS.find(r => r.id === 'tech').name = 'Technology'; data.settings.topics = REGIONS.map(r => ({...r})); save()")
+    # Cross-kind connections appear in the map and can be removed without deleting records.
+    await page.evaluate("selected = 'p-site'; go('map')")
+    await page.fill('#mapLinkTo', 'Sample Book One [book] book:b-1')
+    await page.fill('#mapLinkLabel', 'inspired by')
+    await page.click('#mapLink button')
+    await check('project can link to book', "data.connections.some(c => c.a === 'p-site' && c.b === 'book:b-1' && c.label === 'inspired by')")
+    await check('linked book has node', "!!document.querySelector('[data-map-node=\"book:b-1\"]')")
+    await page.evaluate("showItem('p-site')")
+    await check('connection shown on project page', "document.querySelector('.project-meta')?.textContent.includes('Sample Book One')")
+    await page.evaluate("selectMapNode('book:b-1')")
+
+    await page.click('[data-map-remove="p-site"]')
+    await check('cross-kind unlink preserves book', "data.library.some(b => b.id === 'b-1') && !data.connections.some(c => c.a === 'p-site' && c.b === 'book:b-1')")
+    # Book topics accept user-defined values while keeping existing book metadata.
+    await page.evaluate("go('library')")
+    await page.click('[data-book-topic="b-1"]')
+    await page.fill('#editor input[name=topic]', 'Environmental history')
+    await page.click('#editor button[type=submit]')
+    await check('custom book topic saved', "data.library.find(b => b.id === 'b-1').category === 'Environmental history'")
+    await page.evaluate("data.library.find(b => b.id === 'b-1').category = 'Philosophy & religion'; save()")
     # Clicking a map node keeps the neural map and shows the node.
     await page.evaluate("go('map')")
     node = page.locator('[data-map-node="p-site"] circle.core')

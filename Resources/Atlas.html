@@ -8,7 +8,7 @@
   --s-active:#3F9A6B;--s-improving:#B27A1F;--s-researching:#6E62C4;--s-exploring:#3F8A55;--s-paused:#8A8F96;--s-idea:#8A8F96;--s-completed:#3D6FB8;--s-abandoned:#A0A4A8;
   --late-bg:#FBEBD5;--late-ink:#7A4A0C;
   --paper-yellow:#F7EEC6;--paper-pink:#F5E1DC;--paper-blue:#DFE9F3;--paper-green:#E3ECD8;--paper-cream:#F1EBDF;--paper-ink:#2B2A25;
-  --n-project:#3D6FB8;--n-idea:#8A6FB8;--n-interest:#3F8A55;--n-note:#857A66;--edge:#C6C9C4;
+  --n-project:#3D6FB8;--n-idea:#8A6FB8;--n-interest:#3F8A55;--n-note:#857A66;--n-book:#A67845;--n-bookmark:#426F7D;--n-sticky:#A78E3B;--n-checkup:#9A5F65;--edge:#C6C9C4;
   --shadow:0 1px 0 rgba(0,0,0,.03),0 6px 18px rgba(0,0,0,.05);
   --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Helvetica,Arial,sans-serif;
   --serif:ui-serif,"New York",Charter,Georgia,"Times New Roman",serif;
@@ -23,7 +23,7 @@
   --s-active:#6CC79A;--s-improving:#E0B062;--s-researching:#A99DF0;--s-exploring:#8CCB98;--s-paused:#8F98A3;--s-idea:#8F98A3;--s-completed:#8FB4EA;--s-abandoned:#6E7680;
   --late-bg:#3A2A18;--late-ink:#EFC287;
   --paper-yellow:#3A3524;--paper-pink:#3B2A2A;--paper-blue:#26303A;--paper-green:#2B3527;--paper-cream:#34302A;--paper-ink:#EDE8DA;
-  --n-project:#8FB4EA;--n-idea:#BFA8EA;--n-interest:#9CCBA6;--n-note:#C9C2B4;--edge:#3A424C;
+  --n-project:#8FB4EA;--n-idea:#BFA8EA;--n-interest:#9CCBA6;--n-note:#C9C2B4;--n-book:#E2B36C;--n-bookmark:#90C1C8;--n-sticky:#DFCA87;--n-checkup:#DDB0B5;--edge:#3A424C;
   --shadow:0 1px 0 rgba(0,0,0,.2),0 8px 22px rgba(0,0,0,.25);
 }
 *{box-sizing:border-box}
@@ -313,7 +313,7 @@ function toast(msg) {
 }
 
 /* ---------- Data ---------- */
-const REGIONS = [
+let REGIONS = [
   {id: 'tech', name: 'Technology', color: '#4168a0'},
   {id: 'business', name: 'Business', color: '#597c66'},
   {id: 'research', name: 'Research', color: '#826b92'},
@@ -321,6 +321,9 @@ const REGIONS = [
   {id: 'life', name: 'Interests', color: '#a65f71'},
   {id: 'explore', name: 'Exploration', color: '#74828b'}
 ];
+// A fresh copy is used on first upgrade; existing area IDs stay stable.
+const DEFAULT_REGIONS = REGIONS.map(r => ({...r}));
+const TOPIC_COLORS = ['#4168a0','#597c66','#826b92','#a67845','#a65f71','#74828b','#3f8184','#995a83'];
 const STATUSES = ['Idea', 'Researching', 'Active', 'Improving', 'Paused', 'Completed', 'Abandoned', 'Exploring'];
 const PAPER = {yellow: '#f7edb9', pink: '#f4deda', blue: '#e0e9f2', green: '#e2e9d2', cream: '#f1ebdf'};
 const BOOK_TOPICS = ['Fiction', 'History & politics', 'Philosophy & religion', 'Science & technology', 'Business & strategy', 'Biography', 'Other'];
@@ -333,6 +336,16 @@ const seed = () => ({schemaVersion: 1, updatedAt: now(), items: [], notes: [], e
 /* Checks a workspace and fills in missing optional fields. Never removes records. */
 function validate(d) {
   if (!d || d.schemaVersion !== 1 || !Array.isArray(d.items) || !Array.isArray(d.notes) || !Array.isArray(d.events)) throw Error('Invalid Atlas v1 data.');
+  const settings = d.settings && typeof d.settings === 'object' ? d.settings : {};
+  const storedTopics = Array.isArray(settings.topics) ? settings.topics : DEFAULT_REGIONS;
+  const seenTopics = new Set();
+  REGIONS = storedTopics.filter(t => t && typeof t.id === 'string' && t.id.trim() && typeof t.name === 'string' && t.name.trim())
+    .map(t => ({id:t.id, name:t.name.trim().slice(0,70), color:/^#[0-9a-f]{6}$/i.test(t.color) ? t.color : '#74828b'}))
+    .filter(t => !seenTopics.has(t.id) && seenTopics.add(t.id));
+  // Never reject an older workspace just because an area definition was removed.
+  for (const i of d.items) if (i && typeof i.region === 'string' && !REGIONS.some(t => t.id === i.region))
+    REGIONS.push({id:i.region, name:i.region, color:'#74828b'});
+  if (!REGIONS.length) REGIONS = DEFAULT_REGIONS.map(t => ({...t}));
   const ids = new Set();
   for (const i of d.items) {
     if (!i || typeof i.id !== 'string' || !i.id || ids.has(i.id) || typeof i.title !== 'string' || !['project', 'interest', 'idea'].includes(i.type) || !REGIONS.some(r => r.id === i.region) || !STATUSES.includes(i.status)) throw Error('Invalid or duplicate item.');
@@ -382,6 +395,7 @@ function validate(d) {
   const s = d.settings && typeof d.settings === 'object' ? d.settings : {};
   d.settings = {
     ...s,
+    topics: REGIONS.map(t => ({...t})),
     theme: ['system', 'light', 'dark'].includes(s.theme) ? s.theme : legacyTheme(),
     name: String(s.name || ''),
     githubUser: String(s.githubUser || ''),
@@ -389,6 +403,9 @@ function validate(d) {
     mail: Array.isArray(s.mail) ? s.mail.filter(m => m && typeof m.name === 'string').map(m => ({id: String(m.id || uid()), name: m.name, url: String(m.url || '')})) : DEFAULT_MAIL.map(m => ({...m, id: uid()})),
     home: {mail: true, projects: true, todo: true, links: true, checkups: true, ...(s.home && typeof s.home === 'object' ? s.home : {})}
   };
+  // Unrelated records are retained in place; only malformed connection metadata is skipped.
+  d.connections = Array.isArray(d.connections) ? d.connections.filter(c => c && typeof c.a === 'string' && typeof c.b === 'string' && c.a !== c.b)
+    .map(c => ({a:c.a,b:c.b,label:String(c.label || '').slice(0,80)})) : [];
   return d;
 }
 const DEFAULT_MAIL = [{name: 'Gmail', url: 'https://mail.google.com/'}, {name: 'Outlook', url: 'https://outlook.live.com/mail/'}];
@@ -462,7 +479,7 @@ function save() {
 }
 
 const itemBy = id => data.items.find(i => i.id === id);
-const regionOf = i => REGIONS.find(r => r.id === i.region) || REGIONS[0];
+const regionOf = i => REGIONS.find(r => r.id === i.region) || {id:i.region, name:i.region || 'Uncategorised', color:'#74828b'};
 const stickies = () => data.stickies;
 const relatedOf = i => [...new Set([...i.related, ...data.items.filter(x => x.related.includes(i.id)).map(x => x.id)])].map(itemBy).filter(Boolean);
 
@@ -567,7 +584,7 @@ function itemCard(i) {
   return `<article class="itemcard" data-open="${esc(i.id)}" tabindex="0" role="button"><div><h2>${esc(i.title)}</h2><div class="tiny muted">${esc(regionOf(i).name)} · ${data.notes.filter(n => n.itemId === i.id).length} notes</div></div><p class="description">${esc(i.description || 'No description yet.')}</p><div>${chip(i.status)}</div><div class="tiny muted item-date">${esc(i.updatedAt.slice(0, 10))} →</div></article>`;
 }
 function noteCard(n) {
-  return `<article class="panel" data-note-edit="${esc(n.id)}" tabindex="0" role="button"><div class="eyebrow">${esc(itemBy(n.itemId)?.title || 'General note')}</div><h2>${esc(n.title)}</h2><p class="muted">${esc(n.body)}</p><div class="tiny muted">${esc(String(n.updatedAt || n.createdAt || '').slice(0, 10))}</div></article>`;
+  return `<article class="panel" data-note-edit="${esc(n.id)}" tabindex="0" role="button"><div class="eyebrow">${esc(itemBy(n.itemId)?.title || 'General note')}</div><h2>${esc(n.title)}</h2><p class="muted">${esc(n.body)}</p><div class="row between"><div class="tiny muted">${esc(String(n.updatedAt || n.createdAt || '').slice(0, 10))}</div><button data-locate="note:${esc(n.id)}">Map ↗</button></div></article>`;
 }
 
 function captureNote(body) {
@@ -661,20 +678,58 @@ function renderHome() {
 /* ---------- Map ----------
    An organic network of projects, ideas, interests and (optionally) notes.
    Lines come only from links people made: an item's connections, or a note attached to an item. */
-const NODE_KINDS = [['project', 'Projects'], ['idea', 'Ideas'], ['interest', 'Interests'], ['note', 'Notes']];
-let mapKinds = new Set(['project', 'idea', 'interest']), mapSearch = '', mapFocus = false, mapZoom = 1, mapPan = {x: 0, y: 0}, mapCache = null;
+const NODE_KINDS = [['project','Projects'], ['idea','Ideas'], ['interest','Interests'], ['note','Notes'], ['book','Books'], ['bookmark','Bookmarks'], ['sticky','Sticky notes'], ['checkup','Follow-ups']];
+let mapKinds = new Set(NODE_KINDS.map(([kind]) => kind)), mapSearch = '', mapFocus = false, mapZoom = 1, mapPan = {x: 0, y: 0}, mapCache = null;
 
+// All connectable records have one stable map identity; no record is moved or duplicated.
+function allMapRecords() {
+  return [
+    ...data.items.map(i => ({id:i.id, kind:i.type, title:i.title, region:i.region, rec:i})),
+    ...data.notes.map(n => ({id:'note:'+n.id,kind:'note',title:n.title || 'Untitled note',region:itemBy(n.itemId)?.region || '',rec:n})),
+    ...data.library.map(b => ({id:'book:'+b.id,kind:'book',title:b.title || 'Untitled book',region:'',rec:b})),
+    ...data.bookmarks.map(b => ({id:'bookmark:'+b.id,kind:'bookmark',title:b.title || 'Untitled bookmark',region:'',rec:b})),
+    ...data.stickies.map(n => ({id:'sticky:'+n.id,kind:'sticky',title:n.title || 'Untitled list',region:itemBy(n.itemId)?.region || '',rec:n})),
+    ...data.checkups.map(c => ({id:'checkup:'+c.id,kind:'checkup',title:c.what || 'Untitled follow-up',region:itemBy(c.itemId)?.region || '',rec:c}))
+  ];
+}
+function mapRecord(id) { return allMapRecords().find(n => n.id === id); }
+function linkTargets(id) { return allMapRecords().filter(n => n.id !== id).sort((a,b) => a.title.localeCompare(b.title)); }
+function mapConnectionKey(a,b) { return [a,b].sort().join('\u0000'); }
+function addConnection(a,b,label='') {
+  if (!a || !b || a === b || !mapRecord(a) || !mapRecord(b)) return false;
+  // Keep the old item.related format for existing project-to-project connections.
+  const ai = itemBy(a), bi = itemBy(b);
+  if (ai && bi && !label) { ai.related = [...new Set([...ai.related,b])]; return true; }
+  if (data.connections.some(c => mapConnectionKey(c.a,c.b) === mapConnectionKey(a,b))) return false;
+  data.connections.push({a,b,label:String(label).trim().slice(0,80)});
+  return true;
+}
+function removeConnection(a,b) {
+  data.connections = data.connections.filter(c => mapConnectionKey(c.a,c.b) !== mapConnectionKey(a,b));
+  if (itemBy(a) && itemBy(b)) {
+    itemBy(a).related = itemBy(a).related.filter(x => x !== b);
+    itemBy(b).related = itemBy(b).related.filter(x => x !== a);
+  }
+  // Existing project attachments are edges too; unlink safely without deleting the record.
+  for (const [key,collection] of [['note',data.notes],['sticky',data.stickies],['checkup',data.checkups]]) {
+    for (const record of collection) {
+      const source=key+':'+record.id;
+      if ((a===source && b===record.itemId) || (b===source && a===record.itemId)) record.itemId='';
+    }
+  }
+}
 function mapGraph() {
-  const nodes = data.items.filter(i => mapKinds.has(i.type)).map(i => ({id: i.id, kind: i.type, title: i.title, region: i.region, rec: i}));
+  const nodes = allMapRecords().filter(n => mapKinds.has(n.kind));
   const ids = new Set(nodes.map(n => n.id)), edges = [], seen = new Set();
-  for (const i of data.items) for (const t of i.related) {
-    const k = [i.id, t].sort().join('|');
-    if (i.id !== t && ids.has(i.id) && ids.has(t) && !seen.has(k)) { seen.add(k); edges.push({a: i.id, b: t, kind: 'link'}); }
-  }
-  if (mapKinds.has('note')) for (const n of data.notes) if (n.itemId && ids.has(n.itemId)) {
-    nodes.push({id: 'note:' + n.id, kind: 'note', title: n.title || 'Untitled note', rec: n});
-    edges.push({a: 'note:' + n.id, b: n.itemId, kind: 'note'});
-  }
+  const add = (a,b,kind='link',label='') => {
+    const key = mapConnectionKey(a,b);
+    if (a !== b && ids.has(a) && ids.has(b) && !seen.has(key)) { seen.add(key); edges.push({a,b,kind,label}); }
+  };
+  for (const i of data.items) for (const t of i.related) add(i.id,t);
+  for (const n of data.notes) if (n.itemId) add('note:'+n.id,n.itemId,'note');
+  for (const n of data.stickies) if (n.itemId) add('sticky:'+n.id,n.itemId,'note');
+  for (const c of data.checkups) if (c.itemId) add('checkup:'+c.id,c.itemId,'note');
+  for (const c of data.connections) add(c.a,c.b,'link',c.label);
   return {nodes, edges};
 }
 
@@ -684,7 +739,7 @@ function mapLayout(g) {
   const sig = g.nodes.map(n => n.id).join(',') + '|' + g.edges.map(e => e.a + '-' + e.b).join(',');
   if (mapCache?.sig === sig) return mapCache.pos;
   const hash = s => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
-  const regionAngle = Object.fromEntries(REGIONS.map((r, k) => [r.id, k / REGIONS.length * 2 * Math.PI]));
+  const regionAngle = Object.fromEntries(REGIONS.map((r, k) => [r.id, k / Math.max(1,REGIONS.length) * 2 * Math.PI]));
   const P = new Map(g.nodes.map((n, k) => {
     const a = (n.region in regionAngle ? regionAngle[n.region] : hash(n.id) % 628 / 100) + (hash(n.id) % 100) / 160;
     const r = 120 + hash(n.id + 'r') % 160;
@@ -739,7 +794,7 @@ function renderMap() {
   const xs = [...pos.values()].map(p => p.x), ys = [...pos.values()].map(p => p.y);
   const pad = 90, minX = Math.min(-200, ...xs) - pad, minY = Math.min(-160, ...ys) - pad, w = Math.max(400, ...xs) - minX + pad + 60, h = Math.max(320, ...ys) - minY + pad;
   const color = k => `var(--n-${k})`;
-  const counts = Object.fromEntries(NODE_KINDS.map(([k]) => [k, k === 'note' ? data.notes.filter(n => n.itemId && itemBy(n.itemId)).length : data.items.filter(i => i.type === k).length]));
+  const counts = Object.fromEntries(NODE_KINDS.map(([k]) => [k, allMapRecords().filter(n => n.kind === k).length]));
   const edges = g.edges.map(e => {
     const a = pos.get(e.a), b = pos.get(e.b), hot = sel && (e.a === sel.id || e.b === sel.id);
     const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, bend = .12, cx = mx - (b.y - a.y) * bend, cy = my + (b.x - a.x) * bend;
@@ -747,21 +802,21 @@ function renderMap() {
   }).join('');
   const nodes = g.nodes.map(n => {
     const p = pos.get(n.id), isSel = n.id === selected, deg = g.edges.filter(e => e.a === n.id || e.b === n.id).length;
-    const r = n.kind === 'note' ? 4 : n.kind === 'interest' ? 5.5 : 6.5 + Math.min(4, deg);
+    const r = ['note','bookmark','sticky','checkup'].includes(n.kind) ? 4.6 : n.kind === 'interest' ? 5.5 : 6.5 + Math.min(4, deg);
     const dim = (q && !n.title.toLowerCase().includes(q)) || (near && !near.has(n.id) && mapFocus);
     const faded = n.rec.status && ['Paused', 'Abandoned', 'Completed'].includes(n.rec.status);
     return `<g class="node ${n.kind} ${isSel ? 'sel' : ''} ${dim ? 'dim' : ''}" data-map-node="${esc(n.id)}" tabindex="0" role="button" aria-label="${esc(n.title)}" opacity="${faded && !isSel ? .6 : 1}">${isSel ? `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r + 16}" fill="${color(n.kind)}" opacity=".16"/>` : ''}<circle class="core" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r}" fill="${color(n.kind)}" ${isSel ? 'stroke="var(--ink)" stroke-width="1.5"' : ''}/><text x="${(p.x + r + 6).toFixed(1)}" y="${(p.y + 4).toFixed(1)}">${esc(n.title.length > 34 ? n.title.slice(0, 33) + '…' : n.title)}</text></g>`;
   }).join('');
   const recent = [...data.items].sort(byNewest('updatedAt')).slice(0, 5);
-  const others = sel && sel.kind !== 'note' ? data.items.filter(i => i.id !== sel.id && !sel.rec.related.includes(i.id) && !i.related.includes(sel.id)) : [];
+  const others = sel ? linkTargets(sel.id) : [];
   $('#page').innerHTML = `<div class="map-page"><aside class="map-side"><div><label class="kicker" for="mapFind">Find a node</label><input id="mapFind" placeholder="Search the map…" value="${esc(mapSearch)}" style="margin-top:8px"></div>`
     + `<div><div class="kicker">In the map</div><div class="map-kinds">${NODE_KINDS.map(([k, l]) => `<button data-map-kind="${k}" class="${mapKinds.has(k) ? '' : 'off'}" aria-pressed="${mapKinds.has(k)}"><span class="dot" style="background:${color(k)}"></span>${l}<span class="n">${counts[k]}</span></button>`).join('')}</div></div>`
     + `<div><div class="kicker">Recently updated</div><div class="map-recent">${recent.map(i => `<div><button class="quiet" style="padding:0;min-height:0" data-map-node="${esc(i.id)}">${esc(i.title)}</button> <span class="faint">· ${esc(ago(i.updatedAt))}</span></div>`).join('') || '<div class="muted">Nothing yet.</div>'}</div></div>`
-    + `<p class="tiny muted" style="margin-top:auto">Lines only appear where you linked two items yourself, or attached a note to one.</p></aside>`
+    + `<p class="tiny muted" style="margin-top:auto">Lines show links you created or records attached to projects. Toggle any type to show it.</p></aside>`
     + `<div class="map-stage"><svg id="mapSvg" viewBox="${minX.toFixed(0)} ${minY.toFixed(0)} ${w.toFixed(0)} ${h.toFixed(0)}" role="group" aria-label="Map of your projects, interests and how they connect"><g id="world">${edges}${nodes}</g></svg>`
     + (g.nodes.length ? '' : '<div class="map-empty">Your map fills in as you add projects and interests and link them together.</div>')
     + `<div class="map-tools"><button data-zoom="out" aria-label="Zoom out">−</button><button data-zoom="reset" aria-label="Fit to screen" title="Fit to screen">⤢</button><button data-zoom="in" aria-label="Zoom in">+</button></div>`
-    + (sel && sel.kind !== 'note' ? `<form class="map-link" id="mapLink"><label for="mapLinkTo" class="muted" style="white-space:nowrap">Link ${esc(sel.title.length > 22 ? sel.title.slice(0, 21) + '…' : sel.title)} to</label><input id="mapLinkTo" list="mapLinkList" placeholder="a project, idea or interest…" autocomplete="off"><datalist id="mapLinkList">${others.map(i => `<option value="${esc(i.title)}">`).join('')}</datalist><button class="primary">Link</button></form>` : '')
+    + (sel ? `<form class="map-link" id="mapLink"><label for="mapLinkTo" class="muted" style="white-space:nowrap">Link ${esc(sel.title.length > 22 ? sel.title.slice(0, 21) + '…' : sel.title)} to</label><input id="mapLinkTo" list="mapLinkList" placeholder="Search another record…" autocomplete="off"><datalist id="mapLinkList">${others.map(n => `<option value="${esc(n.title + ' [' + n.kind + '] ' + n.id)}">`).join('')}</datalist><input id="mapLinkLabel" aria-label="Connection label (optional)" placeholder="Relationship (optional)" style="max-width:180px"><button class="primary">Link</button></form>` : '')
     + `</div><aside class="map-inspect" aria-live="polite">${sel ? mapInspector(sel, g) : '<div class="kicker">Nothing selected</div><p class="muted">Click a node to see what it’s connected to. Drag to move around, scroll to zoom.</p>'}</aside></div>`;
   $('#mapFind').oninput = e => {
     mapSearch = e.target.value;
@@ -778,28 +833,37 @@ function renderMap() {
   const link = $('#mapLink');
   if (link) link.onsubmit = e => {
     e.preventDefault();
-    const name = $('#mapLinkTo').value.trim().toLowerCase(), target = data.items.find(i => i.id !== sel.id && i.title.toLowerCase() === name);
-    if (!target) return toast('Pick a project, idea or interest from the list.');
-    sel.rec.related = [...new Set([...sel.rec.related, target.id])];
-    sel.rec.updatedAt = today();
+    const name = $('#mapLinkTo').value.trim(), label = $('#mapLinkLabel').value.trim();
+    const target = others.find(n => n.title + ' [' + n.kind + '] ' + n.id === name)
+      || others.find(n => n.title.toLowerCase() === name.toLowerCase());
+    if (!target) return toast('Choose an entry from the suggestions.');
+    if (!addConnection(sel.id,target.id,label)) return toast('These entries are already linked.');
+    mapKinds.add(target.kind);
     save();
-    toast(`Linked ${sel.title} and ${target.title}.`);
+    toast('Connection added.');
   };
   bindMapGestures();
   updateMapTransform();
 }
 
 function mapInspector(n, g) {
-  if (n.kind === 'note') {
-    const item = itemBy(n.rec.itemId);
-    return `<div class="kicker">Note</div><h2>${esc(n.title)}</h2><p class="muted" style="white-space:pre-wrap;margin:0">${esc(n.rec.body.slice(0, 400))}</p>${item ? `<div class="rel"><button data-map-node="${esc(item.id)}">${esc(item.title)}</button><span class="muted tiny">attached to</span></div>` : ''}<button data-note-edit="${esc(n.rec.id)}">Edit note</button>`;
+  const links = g.edges.filter(e => e.a === n.id || e.b === n.id).map(e => ({
+    target:g.nodes.find(x => x.id === (e.a === n.id ? e.b : e.a)), label:e.label || (e.kind === 'note' ? 'attached to' : '')
+  })).filter(x => x.target);
+  const linked = `<div class="kicker" style="margin-top:10px">Connected to</div>`
+    + (links.map(x => `<div class="rel"><button data-map-node="${esc(x.target.id)}">${esc(x.target.title)}</button><span class="muted tiny">${esc(x.label)}</span><button class="quiet tiny" data-map-remove="${esc(x.target.id)}" title="Remove connection">×</button></div>`).join('') || '<p class="muted tiny">No visible connections. Enable other record types or use Link below the map.</p>');
+  if (!['project','idea','interest'].includes(n.kind)) {
+    const body = n.rec.body || '';
+    const open = n.kind === 'note' ? `<button data-note-edit="${esc(n.rec.id)}">Edit note</button>`
+      : n.kind === 'sticky' ? `<button data-find-paper="${esc(n.rec.id)}">Open list</button>`
+      : n.kind === 'checkup' ? `<button data-check-edit="${esc(n.rec.id)}">Edit follow-up</button>`
+      : `<button data-extra-edit="${n.kind === 'book' ? 'library' : 'bookmarks'}:${esc(n.rec.id)}">Edit ${esc(n.kind)}</button>`;
+    return `<div class="kicker">${esc(n.kind)}</div><h2>${esc(n.title)}</h2><p class="muted" style="white-space:pre-wrap">${esc(String(body).slice(0,400))}</p>` + linked + `<div class="row" style="margin-top:8px">${open}<button data-map-focus aria-pressed="${mapFocus}">${mapFocus ? 'Show everything' : 'Focus on this'}</button></div>`;
   }
   const i = n.rec, last = lastActivity(i);
-  const linked = relatedOf(i), notes = data.notes.filter(x => x.itemId === i.id);
   return `<div class="kicker">${esc(i.type)} · ${esc(regionOf(i).name)}</div><h2>${esc(i.title)}</h2><div class="row">${chip(i.status)}<span class="muted tiny">${esc(last.what)} · ${esc(ago(last.at))}</span></div>`
-    + (i.next ? `<div style="padding:10px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)"><div class="kicker">Next</div><div style="margin-top:3px">${esc(i.next)}</div></div>` : '')
-    + `<div class="kicker" style="margin-top:6px">Connected to</div>${linked.map(x => `<div class="rel"><button data-map-node="${esc(x.id)}">${esc(x.title)}</button><button class="quiet tiny" data-map-unlink="${esc(x.id)}" aria-label="Remove link to ${esc(x.title)}" title="Remove link">×</button></div>`).join('') || '<p class="muted tiny" style="margin:0">No links yet. Use the bar under the map to add one.</p>'}`
-    + (notes.length ? `<div class="kicker" style="margin-top:6px">Notes (${notes.length})</div>${notes.slice(0, 5).map(x => `<div class="rel"><button data-note-edit="${esc(x.id)}">${esc(x.title || 'Untitled note')}</button></div>`).join('')}` : '')
+    + (i.next ? `<div style="padding:10px 0;border-top:1px solid var(--line)"><div class="kicker">Next</div>${esc(i.next)}</div>` : '')
+    + linked
     + `<div class="row" style="margin-top:8px"><button class="primary" data-open="${esc(i.id)}">Open page →</button><button data-map-focus aria-pressed="${mapFocus}">${mapFocus ? 'Show everything' : 'Focus on this'}</button></div>`;
 }
 
@@ -877,17 +941,17 @@ function renderDetail() {
   if (!i) return go('projects');
   const notes = data.notes.filter(n => n.itemId === i.id).sort(byNewest('updatedAt')),
     events = data.events.filter(e => e.itemId === i.id).sort(byNewest('date')),
-    related = relatedOf(i), back = i.type === 'interest' ? 'interests' : 'projects';
+    related = relatedOf(i), extraLinked = data.connections.filter(c => c.a === i.id || c.b === i.id).map(c => ({target:mapRecord(c.a === i.id ? c.b : c.a), label:c.label})).filter(x => x.target && !related.some(r => r.id === x.target.id)), back = i.type === 'interest' ? 'interests' : 'projects';
   $('#page').innerHTML = `<div class="project-page"><div class="crumb"><button class="quiet" data-nav="${back}">${i.type === 'interest' ? 'Interests' : 'Projects'}</button><span>/</span><span>${esc(i.title)}</span></div><header class="project-header"><div class="row between"><span class="eyebrow">${esc(regionOf(i).name)} / ${esc(i.type)}</span><div class="row"><button data-locate="${esc(i.id)}">View on map</button><button data-edit="${esc(i.id)}">Edit details</button></div></div><h1 class="project-title">${esc(i.title)}</h1><div class="row">${chip(i.status)}<span class="tiny muted">Updated ${esc(i.updatedAt.slice(0, 10))}</span></div></header>`
     + `<div class="project-columns"><div class="project-body"><section class="project-section"><div class="row between section-head"><h2>Overview</h2><button class="quiet" data-edit="${esc(i.id)}">Edit</button></div><textarea class="inline-body" data-inline-item="${esc(i.id)}" data-field="description" placeholder="Write an overview…" aria-label="Project overview">${esc(i.description)}</textarea></section>`
     + `<section class="project-section"><div class="row between section-head"><h2>Notes <span class="muted tiny">${notes.length}</span></h2><button class="primary" data-note-new="${esc(i.id)}">+ New note</button></div>${notes.map(n => `<div class="project-note"><div class="row between"><input class="inline-title" data-inline-note="${esc(n.id)}" data-field="title" aria-label="Note title" value="${esc(n.title)}"><button class="quiet" data-note-edit="${esc(n.id)}" aria-label="Edit note">⋯</button></div><textarea class="inline-body" data-inline-note="${esc(n.id)}" data-field="body" aria-label="Note body">${esc(n.body)}</textarea><div class="tiny muted" style="margin-top:8px">${esc(String(n.updatedAt || n.createdAt || '').slice(0, 10))}</div></div>`).join('') || '<div class="empty">No notes yet. Use this space for research, rough thoughts and plans.</div>'}</section>`
     + `<section class="project-section"><div class="row between section-head"><h2>Decisions & updates</h2><button data-event-new="${esc(i.id)}">+ Add update</button></div>${events.map(e => `<div class="project-note"><div class="tiny muted">${esc(e.date)} · ${esc(e.kind)}</div><div class="row between"><h3>${esc(e.title)}</h3><button class="quiet" data-event-edit="${esc(e.id)}">Edit</button></div><p class="project-text">${esc(e.body)}</p></div>`).join('') || '<div class="empty">No updates recorded.</div>'}</section></div>`
-    + `<aside class="project-meta"><div class="stack"><h3>Next direction</h3><textarea class="inline-body" data-inline-item="${esc(i.id)}" data-field="next" placeholder="What comes next?" aria-label="Next direction">${esc(i.next)}</textarea><button class="quiet" data-edit="${esc(i.id)}">Edit next direction</button></div><div class="stack"><div class="row between"><h3>Resources</h3><button class="quiet tiny" data-edit="${esc(i.id)}">Edit</button></div><div class="linkslist">${linkList(i.links) || '<span class="tiny muted">No links yet</span>'}</div></div><div class="stack"><h3>Connected places</h3><div class="linkslist">${related.map(x => `<button data-open="${esc(x.id)}">↗ ${esc(x.title)}</button>`).join('') || '<span class="tiny muted">No connections yet</span>'}</div><button class="quiet" data-edit="${esc(i.id)}">Edit connections</button></div></aside></div></div>`;
+    + `<aside class="project-meta"><div class="stack"><h3>Next direction</h3><textarea class="inline-body" data-inline-item="${esc(i.id)}" data-field="next" placeholder="What comes next?" aria-label="Next direction">${esc(i.next)}</textarea><button class="quiet" data-edit="${esc(i.id)}">Edit next direction</button></div><div class="stack"><div class="row between"><h3>Resources</h3><button class="quiet tiny" data-edit="${esc(i.id)}">Edit</button></div><div class="linkslist">${linkList(i.links) || '<span class="tiny muted">No links yet</span>'}</div></div><div class="stack"><h3>Connected entries</h3><div class="linkslist">${related.map(x => `<button data-open="${esc(x.id)}">↗ ${esc(x.title)}</button>`).join('') + extraLinked.map(x => `<button data-locate="${esc(x.target.id)}">↗ ${esc(x.target.title)}${x.label ? ' · '+esc(x.label) : ''}</button>`).join('') || '<span class="tiny muted">No connections yet</span>'}</div><button class="quiet" data-locate="${esc(i.id)}">Manage connections on map</button></div></aside></div></div>`;
 }
 
 function renderNotes() {
   const notes = [...data.notes].sort(byNewest('updatedAt'));
-  $('#page').innerHTML = head('Your notebook', 'Write anything, or attach it to a place on your map.', '<button class="primary" data-note-new="">＋ Note</button>') + `<div class="notegrid">${notes.map(noteCard).join('')}</div>${!notes.length ? '<div class="empty">Your notebook is empty.</div>' : ''}`;
+  $('#page').innerHTML = head('Your notebook', 'Write anything and connect it to your other records.', '<button class="primary" data-note-new="">＋ Note</button>') + `<div class="notegrid">${notes.map(noteCard).join('')}</div>${!notes.length ? '<div class="empty">Your notebook is empty.</div>' : ''}`;
 }
 
 function renderSticky() {
@@ -895,7 +959,7 @@ function renderSticky() {
     visible = filter === 'Archived' ? all.filter(n => n.archived) : filter === 'Open' ? active.filter(n => !n.tasks.length || n.tasks.some(t => !t.done)) : active;
   $('#page').innerHTML = head('Sticky notes', '', '<button class="primary" data-sticky-new>＋ New note</button>')
     + `<div class="sticky-toolbar"><button class="${filter !== 'Archived' ? 'active' : ''}" data-sticky-filter="All">Board</button><button class="${filter === 'Archived' ? 'active' : ''}" data-sticky-filter="Archived">Archived</button><span class="muted tiny">Saved as you type</span></div><div class="sticky-board">`
-    + visible.map(n => `<article class="sticky" data-paper="${esc(n.id)}" style="--paper:var(--paper-${PAPER[n.color] ? n.color : 'yellow'})"><div class="sticky-top"><button class="drag-paper" aria-label="Drag note to reorder" title="Drag to reorder">⠿</button><div class="paper-colors">${Object.entries(PAPER).map(([c, v]) => `<button title="${c}" aria-label="${c} paper" data-paper-color="${c}" style="--swatch:${v}" class="${n.color === c ? 'chosen' : ''}"></button>`).join('')}</div><button data-sticky-archive="${esc(n.id)}" title="${n.archived ? 'Restore' : 'Archive'}">${n.archived ? 'Restore' : '×'}</button></div><input class="paper-title" aria-label="Note title" data-paper-field="title" value="${esc(n.title)}" placeholder="Title (optional)"><textarea class="paper-body" aria-label="Note text" data-paper-field="body" placeholder="Write something…" rows="4">${esc(n.body)}</textarea><div class="paper-tasks">${n.tasks.map((t, j) => `<div class="sticky-task"><input type="checkbox" aria-label="Complete task" data-paper-check="${j}" ${t.done ? 'checked' : ''}><input class="paper-task ${t.done ? 'done' : ''}" aria-label="Task" data-paper-task="${j}" value="${esc(t.text)}"><button data-paper-remove="${j}" aria-label="Remove task">×</button></div>`).join('')}</div><button class="paper-add" data-paper-add>＋ Checklist item</button><div class="sticky-foot"><label class="row"><input type="checkbox" data-paper-home ${n.homePinned ? 'checked' : ''}> Show on Home</label>${itemOpts(n.itemId)}<button data-paper-delete title="Delete note">Delete</button></div></article>`).join('')
+    + visible.map(n => `<article class="sticky" data-paper="${esc(n.id)}" style="--paper:var(--paper-${PAPER[n.color] ? n.color : 'yellow'})"><div class="sticky-top"><button class="drag-paper" aria-label="Drag note to reorder" title="Drag to reorder">⠿</button><div class="paper-colors">${Object.entries(PAPER).map(([c, v]) => `<button title="${c}" aria-label="${c} paper" data-paper-color="${c}" style="--swatch:${v}" class="${n.color === c ? 'chosen' : ''}"></button>`).join('')}</div><button data-sticky-archive="${esc(n.id)}" title="${n.archived ? 'Restore' : 'Archive'}">${n.archived ? 'Restore' : '×'}</button></div><input class="paper-title" aria-label="Note title" data-paper-field="title" value="${esc(n.title)}" placeholder="Title (optional)"><textarea class="paper-body" aria-label="Note text" data-paper-field="body" placeholder="Write something…" rows="4">${esc(n.body)}</textarea><div class="paper-tasks">${n.tasks.map((t, j) => `<div class="sticky-task"><input type="checkbox" aria-label="Complete task" data-paper-check="${j}" ${t.done ? 'checked' : ''}><input class="paper-task ${t.done ? 'done' : ''}" aria-label="Task" data-paper-task="${j}" value="${esc(t.text)}"><button data-paper-remove="${j}" aria-label="Remove task">×</button></div>`).join('')}</div><button class="paper-add" data-paper-add>＋ Checklist item</button><div class="sticky-foot"><label class="row"><input type="checkbox" data-paper-home ${n.homePinned ? 'checked' : ''}> Show on Home</label>${itemOpts(n.itemId)}<button data-locate="sticky:${esc(n.id)}">Map</button><button data-paper-delete title="Delete note">Delete</button></div></article>`).join('')
     + `${filter !== 'Archived' ? '<button class="sticky-empty" data-sticky-new aria-label="New sticky note">＋</button>' : ''}</div>`;
   $$('.paper-body').forEach(fitPaper);
 }
@@ -920,7 +984,7 @@ function renderMail() {
 
 function renderBookmarks() {
   $('#page').innerHTML = head('Bookmarks', 'Keep useful websites. Set Home shortcuts in Settings.', '<button class="primary" data-extra-new="bookmarks">+ Add bookmark</button>')
-    + `<div class="extra-list">${data.bookmarks.map(n => `<article class="extra-row"><div><h3>${esc(n.title)}</h3><p class="muted">${esc(n.category || 'General')}</p><p>${esc(n.body || '')}</p></div><div class="row">${extLink('Open', n.url)}<button data-extra-edit="bookmarks:${esc(n.id)}">Edit</button></div></article>`).join('') || '<p class="muted">Nothing saved yet. Add your first entry.</p>'}</div>`;
+    + `<div class="extra-list">${data.bookmarks.map(n => `<article class="extra-row"><div><h3>${esc(n.title)}</h3><p class="muted">${esc(n.category || 'General')}</p><p>${esc(n.body || '')}</p></div><div class="row">${extLink('Open', n.url)}<button data-locate="bookmark:${esc(n.id)}">Map</button><button data-extra-edit="bookmarks:${esc(n.id)}">Edit</button></div></article>`).join('') || '<p class="muted">Nothing saved yet. Add your first entry.</p>'}</div>`;
 }
 
 function renderLibrary() {
@@ -931,14 +995,14 @@ function renderLibrary() {
     groups.get(cat).push(n);
   }
   $('#page').innerHTML = head('Your library', 'Organise books by subject and see what you are reading.', '<button class="primary" data-extra-new="library">+ Add book</button>')
-    + (data.library.length ? [...groups].sort((a, b) => a[0].localeCompare(b[0])).map(([cat, list]) => `<section class="topic"><h3>${esc(cat)} <span class="tiny muted">${list.length}</span></h3><div class="extra-list">${list.map(n => `<article class="extra-row"><div><h3>${esc(n.title)}</h3><p class="muted">${esc(n.author || '')} · ${esc(n.status || 'To read')}</p><p>${esc(n.body || '')}</p></div><div class="row"><button data-book-topic="${esc(n.id)}">Topic</button><button data-extra-edit="library:${esc(n.id)}">Edit</button></div></article>`).join('')}</div></section>`).join('') : '<div class="empty">Your books will appear here.</div>');
+    + (data.library.length ? [...groups].sort((a, b) => a[0].localeCompare(b[0])).map(([cat, list]) => `<section class="topic"><h3>${esc(cat)} <span class="tiny muted">${list.length}</span></h3><div class="extra-list">${list.map(n => `<article class="extra-row"><div><h3>${esc(n.title)}</h3><p class="muted">${esc(n.author || '')} · ${esc(n.status || 'To read')}</p><p>${esc(n.body || '')}</p></div><div class="row"><button data-book-topic="${esc(n.id)}">Topic</button><button data-locate="book:${esc(n.id)}">Map</button><button data-extra-edit="library:${esc(n.id)}">Edit</button></div></article>`).join('')}</div></section>`).join('') : '<div class="empty">Your books will appear here.</div>');
 }
 function editBookTopic(id) {
   const book = data.library.find(x => x.id === id);
   if (!book) return;
-  const choices = [...new Set([...BOOK_TOPICS, book.category || 'Uncategorised'])];
-  modal('Book topic', field('Subject', sel('topic', choices.map(v => [v, v]), book.category || 'Uncategorised')), f => {
-    book.category = String(f.get('topic') || 'Uncategorised');
+  const choices = [...new Set([...BOOK_TOPICS, ...data.library.map(x => x.category).filter(Boolean)])];
+  modal('Book topic', field('Subject', `<input name="topic" list="bookTopics" maxlength="80" value="${esc(book.category || 'Uncategorised')}" required><datalist id="bookTopics">${choices.map(v => `<option value="${esc(v)}">`).join('')}</datalist>`), f => {
+    book.category = String(f.get('topic') || '').trim().slice(0,80) || 'Uncategorised';
     save();
   });
 }
@@ -1018,6 +1082,7 @@ function renderAppearance() {
     + `<div class="divider"></div><label class="kicker" for="greetName">Name in the greeting</label><input id="greetName" value="${esc(s.name)}" placeholder="Leave empty for no name">`
     + `<div class="divider"></div><div class="kicker">Show on Home</div>${HOME_PARTS.map(([k, l]) => `<label class="row"><input type="checkbox" data-home-part="${k}" ${s.home[k] ? 'checked' : ''}> ${l}</label>`).join('')}`
     + `<div class="divider"></div><div class="kicker">Wallpaper</div><div class="row"><input type="file" id="wallpaper" accept="image/png,image/jpeg,image/webp" aria-label="Choose a wallpaper image"><button id="removeWallpaper">Remove</button></div></section>`
+    + `<section class="card stack"><div class="kicker">Your areas</div><p class="muted">Rename or add areas here. Existing entries remain in their original area.</p>${REGIONS.map(r => `<div class="row"><span class="dot" style="background:${r.color}"></span><strong style="flex:1">${esc(r.name)}</strong><span class="muted tiny">${data.items.filter(i=>i.region===r.id).length} entries</span><button data-topic-rename="${esc(r.id)}">Rename</button><button data-topic-remove="${esc(r.id)}">Remove</button></div>`).join('')}<button data-topic-add>+ Add area</button></section>`
     + `<section class="card stack"><div class="kicker">Quick links</div><p class="muted">All Home shortcuts are managed here. Invalid web addresses are marked below.</p>${s.quickLinks.map((q, k) => `<div class="row" data-quick-link-row="${k}"><input data-quick-link-field="name" aria-label="Shortcut name" value="${esc(q.name)}" style="flex:1 1 110px"><input data-quick-link-field="url" aria-label="Shortcut URL" value="${esc(q.url)}" style="flex:2 1 200px;${q.url.trim() && !safeLink(q.url) ? "border-color:var(--danger)" : ""}" title="${q.url.trim() && !safeLink(q.url) ? "Invalid web address: use https:// or http://" : ""}"><button data-quick-link-move="${k}" data-quick-link-delta="-1" aria-label="Move up">↑</button><button data-quick-link-move="${k}" data-quick-link-delta="1" aria-label="Move down">↓</button><button data-quick-link-remove="${k}" aria-label="Remove shortcut">×</button></div>`).join('')}<button data-quick-link-add>+ Shortcut</button></section>`
     + `<section class="card stack"><div class="kicker">Email accounts</div><p class="muted" style="margin:0">Each account becomes a tab on Home. Give it a name (for example Work or Personal) and the web address of its inbox.</p><div id="mailRows" class="stack">${s.mail.map((m, k) => `<div class="row" data-mail-row="${k}"><input data-mail-field="name" value="${esc(m.name)}" aria-label="Account name" style="flex:1 1 120px"><input data-mail-field="url" value="${esc(m.url)}" placeholder="https://…" aria-label="Inbox web address" style="flex:2 1 220px"><button class="quiet" data-mail-remove="${k}" aria-label="Remove ${esc(m.name)}">Remove</button></div>`).join('')}</div><div class="row"><button data-mail-add>+ Add account</button></div></section></div>`;
   $('#greetName').oninput = e => { s.name = e.target.value; persist(); };
@@ -1058,9 +1123,33 @@ function findPaper(id) {
 }
 
 /* ---------- Editors ---------- */
+function editTopic(id = '') {
+  const old = REGIONS.find(r => r.id === id);
+  modal(old ? 'Rename area' : 'New area', field('Area name', inp('topicName', old?.name || '', true)), f => {
+    const name = String(f.get('topicName') || '').trim().slice(0,70);
+    if (!name) throw Error('An area needs a name.');
+    if (REGIONS.some(r => r.name.toLowerCase() === name.toLowerCase() && r.id !== id)) throw Error('That area already exists.');
+    if (old) old.name = name;
+    else REGIONS.push({id:'topic-'+uid(), name, color:TOPIC_COLORS[REGIONS.length % TOPIC_COLORS.length]});
+    data.settings.topics = REGIONS.map(r => ({...r}));
+    save();
+  });
+}
+function removeTopic(id) {
+  const r = REGIONS.find(x => x.id === id);
+  if (!r || REGIONS.length < 2) return toast('Keep at least one area.');
+  const count = data.items.filter(i => i.region === id).length;
+  if (count) return toast('Move the '+count+' entries in this area before removing it.');
+  if (!confirm('Remove area "' + r.name + '"? No entries will be deleted.')) return;
+  REGIONS = REGIONS.filter(x => x.id !== id);
+  data.settings.topics = REGIONS.map(x => ({...x}));
+  if (projectRegion === id) projectRegion = 'All';
+  save();
+}
+
 function editItem(id, type = 'project') {
   const old = itemBy(id),
-    i = old || {title: '', type, region: type === 'interest' ? 'life' : 'tech', status: type === 'interest' ? 'Exploring' : 'Idea', description: '', next: '', links: [], related: []};
+    i = old || {title: '', type, region: REGIONS.find(r => r.id === (type === 'interest' ? 'life' : 'tech'))?.id || REGIONS[0].id, status: type === 'interest' ? 'Exploring' : 'Idea', description: '', next: '', links: [], related: []};
   modal(old ? 'Edit entry' : 'Add an entry', `<div class="formgrid">${field('Name', inp('title', i.title, true), true)}${field('Type', sel('type', [['project', 'Project'], ['interest', 'Interest'], ['idea', 'Idea']], i.type))}${field('Area', sel('region', REGIONS.map(r => [r.id, r.name]), i.region))}${field('Status', sel('status', STATUSES.map(s => [s, s]), i.status), true)}${field('Description', area('description', i.description), true)}${field('Next action', area('next', i.next, 2), true)}${field('Links (one per line)', area('links', i.links.join('\n'), 2), true)}${field('Connections (hold Ctrl / Cmd to select multiple)', `<select name="related" multiple size="4">${data.items.filter(x => x.id !== id).map(x => `<option value="${esc(x.id)}" ${i.related.includes(x.id) ? 'selected' : ''}>${esc(x.title)}</option>`).join('')}</select>`, true)}</div>`, f => {
     const title = String(f.get('title')).trim();
     if (!title) throw Error('Name cannot be empty.');
@@ -1088,7 +1177,7 @@ function editItem(id, type = 'project') {
 
 function editNote(id, itemId = '') {
   const old = data.notes.find(n => n.id === id), n = old || {title: '', body: '', itemId};
-  modal(old ? 'Edit note' : 'New note', `<div class="stack">${field('Title', inp('title', n.title, true))}${field('Linked place', itemOpts(n.itemId))}${field('Your thoughts', area('body', n.body, 9))}</div>`, f => {
+  modal(old ? 'Edit note' : 'New note', `<div class="stack">${field('Title', inp('title', n.title, true))}${field('Related project', itemOpts(n.itemId))}${field('Your thoughts', area('body', n.body, 9))}</div>`, f => {
     const title = String(f.get('title')).trim();
     if (!title) throw Error('Title cannot be empty.');
     const next = {...old, id: old?.id || uid(), title, body: String(f.get('body')), itemId: f.get('itemId'), createdAt: old?.createdAt || today(), updatedAt: today()};
@@ -1223,7 +1312,7 @@ async function syncRepos() {
         if (JSON.stringify(existing.github) !== JSON.stringify(meta)) updates.push([existing, meta]);
         continue;
       }
-      additions.push({id: 'gh-' + r.id, title: r.name, type: 'project', region: 'tech', status: r.archived ? 'Paused' : 'Idea', description: r.description || 'Imported from GitHub. Review project status.', next: 'Review and categorise this repository.', links: [r.html_url], related: [], createdAt: (r.created_at || today()).slice(0, 10), updatedAt: (r.pushed_at || today()).slice(0, 10), github: meta});
+      additions.push({id: 'gh-' + r.id, title: r.name, type: 'project', region: REGIONS.find(x => x.id === 'tech')?.id || REGIONS[0].id, status: r.archived ? 'Paused' : 'Idea', description: r.description || 'Imported from GitHub. Review project status.', next: 'Review and categorise this repository.', links: [r.html_url], related: [], createdAt: (r.created_at || today()).slice(0, 10), updatedAt: (r.pushed_at || today()).slice(0, 10), github: meta});
     }
     if (!confirm(`Found ${repos.length} public repositories. Add ${additions.length} new places and refresh metadata for ${updates.length} existing places?`)) {
       status.textContent = 'No changes made.';
@@ -1366,6 +1455,7 @@ $('#content').addEventListener('click', e => {
     mapKinds.has(d.mapKind) ? mapKinds.delete(d.mapKind) : mapKinds.add(d.mapKind);
     renderMap();
   }
+  else if (d.mapRemove) { removeConnection(selected,d.mapRemove); save(); }
   else if (d.mapUnlink) {
     const i = itemBy(selected), other = itemBy(d.mapUnlink);
     if (i && other) {
@@ -1380,6 +1470,9 @@ $('#content').addEventListener('click', e => {
   else if ('todoNew' in d) newTodoList();
   else if (d.checkEdit) editCheckup(d.checkEdit);
   else if (d.checkRestore) { const c = data.checkups.find(x => x.id === d.checkRestore); if (c) { c.done = false; delete c.doneAt; save(); } }
+  else if (d.topicAdd !== undefined) editTopic();
+  else if (d.topicRename) editTopic(d.topicRename);
+  else if (d.topicRemove) removeTopic(d.topicRemove);
   else if (d.themeSet) { data.settings.theme = d.themeSet; applyTheme(); save(); }
   else if ('quickLinkAdd' in d) { data.settings.quickLinks.push({id: uid(), name: 'New shortcut', url: ''}); save(); }
   else if (d.quickLinkRemove !== undefined) { data.settings.quickLinks.splice(Number(d.quickLinkRemove), 1); save(); }
@@ -1392,7 +1485,7 @@ $('#content').addEventListener('click', e => {
     const n = stickies().find(x => x.id === d.stickyArchive);
     if (n) { n.archived = !n.archived; save(); }
   }
-  else if (d.locate) { selected = d.locate; go('map'); }
+  else if (d.locate) { selected = d.locate; const rec = mapRecord(selected); if (rec) mapKinds.add(rec.kind); go('map'); }
   else if (d.open) showItem(d.open);
   else if (d.edit) editItem(d.edit);
   else if (d.new) editItem(null, d.new);
