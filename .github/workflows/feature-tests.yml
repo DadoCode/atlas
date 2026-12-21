@@ -54,8 +54,15 @@ jobs:
       - uses: actions/checkout@v4
       - name: Compile and validate native app
         run: |
+          python3 -m unittest discover -s Tests -p 'test_publication_audit.py' -v
           python3 -m py_compile Resources/start.py
           bash -n Resources/apply-update.sh
           bash -n install.sh
           xcrun swiftc -O Sources/Atlas.swift -framework Cocoa -framework WebKit -o /tmp/atlas-dev-smoke
           xcrun swiftc -O Sources/SignRelease.swift -o /tmp/atlas-sign-dev-smoke
+      - name: Dry-run signed-update source archive manifest (no publish)
+        run: |
+          zip -q -X /tmp/atlas-rc-update.zip Sources/Atlas.swift Resources/Atlas.html Resources/start.py Resources/Atlas.icns
+          unzip -Z -1 /tmp/atlas-rc-update.zip | sort > /tmp/atlas-actual-manifest
+          printf '%s\n' Resources/Atlas.html Resources/Atlas.icns Resources/start.py Sources/Atlas.swift | sort > /tmp/atlas-expected-manifest
+          diff -u /tmp/atlas-expected-manifest /tmp/atlas-actual-manifest
