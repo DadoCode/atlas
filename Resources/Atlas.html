@@ -133,6 +133,11 @@ h1,h2,h3{margin:0;font-weight:600}
 .inline-title{font-weight:600}.inline-body{min-height:90px;white-space:pre-wrap}
 .inline-title:hover,.inline-body:hover,.inline-title:focus,.inline-body:focus{border-color:var(--line);background:var(--surface)}
 
+/* Organise without opening edit dialogs. */
+.inbox-row{display:flex;align-items:center;justify-content:space-between;gap:15px;padding:12px 0;border-top:1px solid var(--line)}
+.inbox-main{min-width:0;flex:1}.inbox-main p{margin:3px 0 0;overflow-wrap:anywhere;white-space:pre-wrap}
+.inbox-row select{max-width:230px}
+@media(max-width:700px){.inbox-row{align-items:stretch;flex-direction:column}.inbox-row select{max-width:none;flex:1}}
 /* Sticky board */
 .sticky-toolbar{display:flex;gap:6px;align-items:center;margin-bottom:16px}
 .sticky-toolbar button.active{background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -479,6 +484,10 @@ function save() {
 }
 
 const itemBy = id => data.items.find(i => i.id === id);
+const looseNotes = () => data.notes.filter(n => !itemBy(n.itemId));
+const isLooseArea = region => /^(uncategoris[ez]d|inbox|general)$/i.test(regionOf({region}).name);
+const looseItems = () => data.items.filter(i => isLooseArea(i.region));
+
 const regionOf = i => REGIONS.find(r => r.id === i.region) || {id:i.region, name:i.region || 'Uncategorised', color:'#74828b'};
 const stickies = () => data.stickies;
 const relatedOf = i => [...new Set([...i.related, ...data.items.filter(x => x.related.includes(i.id)).map(x => x.id)])].map(itemBy).filter(Boolean);
@@ -488,14 +497,14 @@ const relatedOf = i => [...new Set([...i.related, ...data.items.filter(x => x.re
 const SECTIONS = [
   ['home', 'Home', ['home']],
   ['projects', 'Projects', ['projects', 'direction']],
-  ['notes', 'Notes', ['notes', 'sticky']],
+  ['notes', 'Notes', ['inbox', 'notes', 'sticky']],
   ['collections', 'Collections', ['library', 'media', 'bookmarks', 'interests']],
   ['map', 'Map', ['map']],
   ['mail', 'Mail', ['mail']],
   ['settings', 'Settings', ['appearance', 'sync', 'chess']]
 ];
 const PAGE_LABELS = {
-  home: 'Home', projects: 'Projects', direction: 'Direction', notes: 'Notebook', sticky: 'Sticky notes',
+  home: 'Home', projects: 'Projects', direction: 'Direction', inbox: 'Inbox', notes: 'Notebook', sticky: 'Sticky notes',
   library: 'Books', media: 'TV & media', bookmarks: 'Bookmarks', interests: 'Interests', map: 'Map', mail: 'Mail',
   appearance: 'Appearance', sync: 'Local data & backups', chess: 'Chess.com', detail: 'Project'
 };
@@ -522,6 +531,7 @@ const PAGES = {
   projects: () => renderItems('project'),
   interests: () => renderItems('interest'),
   notes: renderNotes,
+  inbox: renderInbox,
   sticky: renderSticky,
   direction: renderDirection,
   mail: renderMail,
@@ -638,6 +648,8 @@ function renderHome() {
     reading ? `${reading} book${reading > 1 ? 's' : ''} in progress` : ''
   ].filter(Boolean).join(' · ');
 
+  const inboxCount = looseNotes().length + looseItems().length;
+  const inbox = `<section class="card stack" aria-label="Capture thoughts"><div class="cardhead"><h2>Clear your mind</h2><button class="quiet" data-nav="inbox">Inbox ${inboxCount ? '· ' + inboxCount : ''} →</button></div><form id="quickThought" class="stack"><textarea name="thought" rows="2" placeholder="What's on your mind?" aria-label="Capture a thought" required></textarea><button class="primary" type="submit">Capture thought</button></form><p class="muted tiny">${inboxCount ? inboxCount + ' things to organise when you feel like it.' : 'Nothing needs sorting.'}</p></section>`;
   const mail = !show.mail ? '' : `<section class="card" aria-label="Mail"><div class="mailtabs" role="tablist">${accounts.map((a, k) => `<button role="tab" aria-selected="${a === acct}" class="${a === acct ? 'on' : ''}" data-mail-tab="${k}">${esc(a.name)}</button>`).join('')}<button class="add" data-nav="appearance" aria-label="Add or edit email accounts" title="Add or edit email accounts">+</button></div>`
     + (acct ? (safeLink(acct.url) ? `<a class="mailopen" href="${esc(safeLink(acct.url))}" target="_blank" rel="noopener noreferrer"><span><strong>Open ${esc(acct.name)}</strong><span class="muted"> in your browser</span></span><span aria-hidden="true">↗</span></a>` : `<p class="muted">Add a web address for ${esc(acct.name)} in Settings.</p>`) : '<p class="muted">Add your email accounts in Settings.</p>')
     + `<p class="info">Messages can’t be shown inside Atlas yet: that needs Gmail and Outlook sign-in, which isn’t built. Until then each tab opens that inbox.</p></section>`;
@@ -663,7 +675,13 @@ function renderHome() {
     + `<form class="addline" id="checkAdd"><input name="what" placeholder="Waiting for…" aria-label="What you’re waiting for" required><input name="who" placeholder="From whom" aria-label="From whom"><input name="tag" placeholder="Tag" aria-label="Tag" list="checkTags"><select name="itemId" aria-label="Related project"><option value="">No project</option>${data.items.filter(i => i.type !== "interest").map(i => `<option value="${esc(i.id)}">${esc(i.title)}</option>`).join("")}</select><button class="primary">Add</button><datalist id="checkTags">${[...new Set(data.checkups.map(c => c.tag).filter(Boolean))].map(t => `<option value="${esc(t)}">`).join('')}</datalist></form></section>`;
 
   $('#page').innerHTML = `<header class="home-hero"><div class="kicker">${esc(new Date().toLocaleDateString('en-GB', {weekday: 'long', day: 'numeric', month: 'long'}))}</div><h1>${esc(greeting())}</h1><p class="muted">${esc(summary || 'A quiet day so far.')}</p></header>`
-    + `<div class="home-grid"><div class="home-col">${mail}${todo}</div><div class="home-col">${projects}${links}${checks}</div></div>`;
+    + `<div class="home-grid"><div class="home-col">${inbox}${todo}${mail}</div><div class="home-col">${projects}${checks}${links}</div></div>`;
+  const quickThought = $('#quickThought');
+  if (quickThought) quickThought.onsubmit = e => {
+    e.preventDefault();
+    const thought = String(new FormData(quickThought).get('thought') || '').trim();
+    if (thought) captureNote(thought);
+  };
   const form = $('#checkAdd');
   if (form) form.onsubmit = e => {
     e.preventDefault();
@@ -943,10 +961,28 @@ function renderDetail() {
     events = data.events.filter(e => e.itemId === i.id).sort(byNewest('date')),
     related = relatedOf(i), extraLinked = data.connections.filter(c => c.a === i.id || c.b === i.id).map(c => ({target:mapRecord(c.a === i.id ? c.b : c.a), label:c.label})).filter(x => x.target && !related.some(r => r.id === x.target.id)), back = i.type === 'interest' ? 'interests' : 'projects';
   $('#page').innerHTML = `<div class="project-page"><div class="crumb"><button class="quiet" data-nav="${back}">${i.type === 'interest' ? 'Interests' : 'Projects'}</button><span>/</span><span>${esc(i.title)}</span></div><header class="project-header"><div class="row between"><span class="eyebrow">${esc(regionOf(i).name)} / ${esc(i.type)}</span><div class="row"><button data-locate="${esc(i.id)}">View on map</button><button data-edit="${esc(i.id)}">Edit details</button></div></div><h1 class="project-title">${esc(i.title)}</h1><div class="row">${chip(i.status)}<span class="tiny muted">Updated ${esc(i.updatedAt.slice(0, 10))}</span></div></header>`
-    + `<div class="project-columns"><div class="project-body"><section class="project-section"><div class="row between section-head"><h2>Overview</h2><button class="quiet" data-edit="${esc(i.id)}">Edit</button></div><textarea class="inline-body" data-inline-item="${esc(i.id)}" data-field="description" placeholder="Write an overview…" aria-label="Project overview">${esc(i.description)}</textarea></section>`
+    + `<div class="project-columns"><div class="project-body"><section class="project-section"><div class="row between section-head"><h2>Context & overview</h2><button class="quiet" data-edit="${esc(i.id)}">Edit</button></div><textarea class="inline-body" data-inline-item="${esc(i.id)}" data-field="description" placeholder="What's this about? Why does it matter? Where are we now? Add useful background here…" aria-label="Project context">${esc(i.description)}</textarea></section>`
     + `<section class="project-section"><div class="row between section-head"><h2>Notes <span class="muted tiny">${notes.length}</span></h2><button class="primary" data-note-new="${esc(i.id)}">+ New note</button></div>${notes.map(n => `<div class="project-note"><div class="row between"><input class="inline-title" data-inline-note="${esc(n.id)}" data-field="title" aria-label="Note title" value="${esc(n.title)}"><button class="quiet" data-note-edit="${esc(n.id)}" aria-label="Edit note">⋯</button></div><textarea class="inline-body" data-inline-note="${esc(n.id)}" data-field="body" aria-label="Note body">${esc(n.body)}</textarea><div class="tiny muted" style="margin-top:8px">${esc(String(n.updatedAt || n.createdAt || '').slice(0, 10))}</div></div>`).join('') || '<div class="empty">No notes yet. Use this space for research, rough thoughts and plans.</div>'}</section>`
     + `<section class="project-section"><div class="row between section-head"><h2>Decisions & updates</h2><button data-event-new="${esc(i.id)}">+ Add update</button></div>${events.map(e => `<div class="project-note"><div class="tiny muted">${esc(e.date)} · ${esc(e.kind)}</div><div class="row between"><h3>${esc(e.title)}</h3><button class="quiet" data-event-edit="${esc(e.id)}">Edit</button></div><p class="project-text">${esc(e.body)}</p></div>`).join('') || '<div class="empty">No updates recorded.</div>'}</section></div>`
-    + `<aside class="project-meta"><div class="stack"><h3>Next direction</h3><textarea class="inline-body" data-inline-item="${esc(i.id)}" data-field="next" placeholder="What comes next?" aria-label="Next direction">${esc(i.next)}</textarea><button class="quiet" data-edit="${esc(i.id)}">Edit next direction</button></div><div class="stack"><div class="row between"><h3>Resources</h3><button class="quiet tiny" data-edit="${esc(i.id)}">Edit</button></div><div class="linkslist">${linkList(i.links) || '<span class="tiny muted">No links yet</span>'}</div></div><div class="stack"><h3>Connected entries</h3><div class="linkslist">${related.map(x => `<button data-open="${esc(x.id)}">↗ ${esc(x.title)}</button>`).join('') + extraLinked.map(x => `<button data-locate="${esc(x.target.id)}">↗ ${esc(x.target.title)}${x.label ? ' · '+esc(x.label) : ''}</button>`).join('') || '<span class="tiny muted">No connections yet</span>'}</div><button class="quiet" data-locate="${esc(i.id)}">Manage connections on map</button></div></aside></div></div>`;
+    + `<aside class="project-meta"><div class="stack"><h3>Next direction</h3><textarea class="inline-body" data-inline-item="${esc(i.id)}" data-field="next" placeholder="What comes next?" aria-label="Next direction">${esc(i.next)}</textarea><button class="quiet" data-edit="${esc(i.id)}">Edit next direction</button></div><div class="stack"><div class="row between"><h3>Resources & chats</h3><button class="quiet tiny" data-edit="${esc(i.id)}">Edit</button></div><div class="linkslist">${linkList(i.links) || '<span class="tiny muted">Add useful links, including ChatGPT conversation share links, in Edit details.</span>'}</div></div><div class="stack"><h3>Connected entries</h3><div class="linkslist">${related.map(x => `<button data-open="${esc(x.id)}">↗ ${esc(x.title)}</button>`).join('') + extraLinked.map(x => `<button data-locate="${esc(x.target.id)}">↗ ${esc(x.target.title)}${x.label ? ' · '+esc(x.label) : ''}</button>`).join('') || '<span class="tiny muted">No connections yet</span>'}</div><button class="quiet" data-locate="${esc(i.id)}">Manage connections on map</button></div></aside></div></div>`;
+}
+
+/* A quiet landing zone for uncategorised material. All changes are explicit. */
+function renderInbox() {
+  const notes = looseNotes().sort(byNewest('updatedAt')), entries = looseItems();
+  const options = data.items.map(i => `<option value="${esc(i.id)}">${esc(i.title)}</option>`).join('');
+  const areas = REGIONS.filter(r => !/^(uncategoris[ez]d|inbox|general)$/i.test(r.name));
+  $('#page').innerHTML = head('Inbox', 'Capture first. Sort when ready. Nothing is moved automatically.', '<button class="primary" data-inbox-focus>+ Capture</button>')
+    + `<form id="inboxCapture" class="panel stack" style="margin-bottom:18px"><label for="inboxThought" class="kicker">Clear your mind</label><textarea id="inboxThought" name="thought" rows="3" placeholder="An idea, reminder, concern, or research thought…" required></textarea><div class="row between"><span class="tiny muted">Saved privately on your Mac.</span><button class="primary" type="submit">Save thought</button></div></form>`
+    + `<section class="panel stack"><div class="row between"><h2>Unsorted notes · ${notes.length}</h2><button class="quiet" data-nav="notes">Notebook →</button></div>`
+    + (notes.length ? notes.map(n => `<div class="inbox-row"><div class="inbox-main"><strong>${esc(n.title || n.body.slice(0,80) || 'Untitled')}</strong><p class="muted tiny">${esc(n.body.slice(0,160))}</p></div><div class="row"><select data-inbox-note="${esc(n.id)}" aria-label="Connect note to project"><option value="">Connect to a project…</option>${options}</select><button data-note-edit="${esc(n.id)}">Edit</button></div></div>`).join('') : '<p class="muted">No unsorted notes.</p>')
+    + `</section><section class="panel stack" style="margin-top:18px"><h2>Entries needing an area · ${entries.length}</h2>`
+    + (entries.length ? entries.map(i => `<div class="inbox-row"><div class="inbox-main"><strong>${esc(i.title)}</strong><p class="muted tiny">${esc(i.type)} · ${esc(i.status)}</p></div><div class="row"><select data-inbox-area="${esc(i.id)}" aria-label="Choose area for ${esc(i.title)}"><option value="">Choose area…</option>${areas.map(r => `<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('')}</select><button data-open="${esc(i.id)}">Open</button></div></div>`).join('') : '<p class="muted">Everything has an area.</p>') + '</section>';
+  $('#inboxCapture').onsubmit = e => {
+    e.preventDefault();
+    const thought = String(new FormData(e.target).get('thought') || '').trim();
+    if (thought) captureNote(thought);
+  };
 }
 
 function renderNotes() {
@@ -1150,7 +1186,7 @@ function removeTopic(id) {
 function editItem(id, type = 'project') {
   const old = itemBy(id),
     i = old || {title: '', type, region: REGIONS.find(r => r.id === (type === 'interest' ? 'life' : 'tech'))?.id || REGIONS[0].id, status: type === 'interest' ? 'Exploring' : 'Idea', description: '', next: '', links: [], related: []};
-  modal(old ? 'Edit entry' : 'Add an entry', `<div class="formgrid">${field('Name', inp('title', i.title, true), true)}${field('Type', sel('type', [['project', 'Project'], ['interest', 'Interest'], ['idea', 'Idea']], i.type))}${field('Area', sel('region', REGIONS.map(r => [r.id, r.name]), i.region))}${field('Status', sel('status', STATUSES.map(s => [s, s]), i.status), true)}${field('Description', area('description', i.description), true)}${field('Next action', area('next', i.next, 2), true)}${field('Links (one per line)', area('links', i.links.join('\n'), 2), true)}${field('Connections (hold Ctrl / Cmd to select multiple)', `<select name="related" multiple size="4">${data.items.filter(x => x.id !== id).map(x => `<option value="${esc(x.id)}" ${i.related.includes(x.id) ? 'selected' : ''}>${esc(x.title)}</option>`).join('')}</select>`, true)}</div>`, f => {
+  modal(old ? 'Edit entry' : 'Add an entry', `<div class="formgrid">${field('Name', inp('title', i.title, true), true)}${field('Type', sel('type', [['project', 'Project'], ['interest', 'Interest'], ['idea', 'Idea']], i.type))}${field('Area', sel('region', REGIONS.map(r => [r.id, r.name]), i.region))}${field('Status', sel('status', STATUSES.map(s => [s, s]), i.status), true)}${field('Description', area('description', i.description), true)}${field('Next action', area('next', i.next, 2), true)}${field('Links & ChatGPT conversations (one URL per line)', area('links', i.links.join('\n'), 2), true)}${field('Connections (hold Ctrl / Cmd to select multiple)', `<select name="related" multiple size="4">${data.items.filter(x => x.id !== id).map(x => `<option value="${esc(x.id)}" ${i.related.includes(x.id) ? 'selected' : ''}>${esc(x.title)}</option>`).join('')}</select>`, true)}</div>`, f => {
     const title = String(f.get('title')).trim();
     if (!title) throw Error('Name cannot be empty.');
     const next = {...old, id: old?.id || uid(), title, type: f.get('type'), region: f.get('region'), status: f.get('status'), description: String(f.get('description')), next: String(f.get('next')), links: String(f.get('links')).split('\n').map(s => s.trim()).filter(Boolean), related: f.getAll('related'), createdAt: old?.createdAt || today(), updatedAt: today()};
@@ -1450,6 +1486,7 @@ $('#content').addEventListener('click', e => {
   if (paper && el.tagName === 'BUTTON' && (d.paperColor || 'paperAdd' in d || 'paperRemove' in d || 'paperDelete' in d)) return stickyButton(el, paper);
   if (el.tagName === 'A') e.preventDefault();
   if (d.nav) go(d.nav);
+  else if ('inboxFocus' in d) $('#inboxThought')?.focus();
   else if (d.mapNode) selectMapNode(d.mapNode);
   else if (d.mapKind) {
     mapKinds.has(d.mapKind) ? mapKinds.delete(d.mapKind) : mapKinds.add(d.mapKind);
@@ -1571,6 +1608,8 @@ $('#content').addEventListener('input', e => {
 });
 $('#content').addEventListener('change', e => {
   const el = e.target, d = el.dataset;
+  if (d.inboxNote) { const n = data.notes.find(x => x.id === d.inboxNote); if (n && itemBy(el.value)) { n.itemId = el.value; n.updatedAt = now(); save(); toast('Note organised.'); } return; }
+  if (d.inboxArea) { const i = itemBy(d.inboxArea); if (i && REGIONS.some(r => r.id === el.value)) { i.region = el.value; i.updatedAt = now(); save(); toast('Entry organised.'); } return; }
   if (d.homePart) { data.settings.home[d.homePart] = el.checked; return persist(); }
   if (d.checkDone) {
     const c = data.checkups.find(x => x.id === d.checkDone);
