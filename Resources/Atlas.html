@@ -487,6 +487,7 @@ const itemBy = id => data.items.find(i => i.id === id);
 const looseNotes = () => data.notes.filter(n => !itemBy(n.itemId));
 const isLooseArea = region => /^(uncategoris[ez]d|inbox|general)$/i.test(regionOf({region}).name);
 const looseItems = () => data.items.filter(i => isLooseArea(i.region));
+const looseBooks = () => data.library.filter(b => !String(b.category || '').trim() || /^(uncategoris[ez]d|other)$/i.test(b.category.trim()));
 
 const regionOf = i => REGIONS.find(r => r.id === i.region) || {id:i.region, name:i.region || 'Uncategorised', color:'#74828b'};
 const stickies = () => data.stickies;
@@ -648,7 +649,7 @@ function renderHome() {
     reading ? `${reading} book${reading > 1 ? 's' : ''} in progress` : ''
   ].filter(Boolean).join(' · ');
 
-  const inboxCount = looseNotes().length + looseItems().length;
+  const inboxCount = looseNotes().length + looseItems().length + looseBooks().length;
   const inbox = `<section class="card stack" aria-label="Capture thoughts"><div class="cardhead"><h2>Clear your mind</h2><button class="quiet" data-nav="inbox">Inbox ${inboxCount ? '· ' + inboxCount : ''} →</button></div><form id="quickThought" class="stack"><textarea name="thought" rows="2" placeholder="What's on your mind?" aria-label="Capture a thought" required></textarea><button class="primary" type="submit">Capture thought</button></form><p class="muted tiny">${inboxCount ? inboxCount + ' things to organise when you feel like it.' : 'Nothing needs sorting.'}</p></section>`;
   const mail = !show.mail ? '' : `<section class="card" aria-label="Mail"><div class="mailtabs" role="tablist">${accounts.map((a, k) => `<button role="tab" aria-selected="${a === acct}" class="${a === acct ? 'on' : ''}" data-mail-tab="${k}">${esc(a.name)}</button>`).join('')}<button class="add" data-nav="appearance" aria-label="Add or edit email accounts" title="Add or edit email accounts">+</button></div>`
     + (acct ? (safeLink(acct.url) ? `<a class="mailopen" href="${esc(safeLink(acct.url))}" target="_blank" rel="noopener noreferrer"><span><strong>Open ${esc(acct.name)}</strong><span class="muted"> in your browser</span></span><span aria-hidden="true">↗</span></a>` : `<p class="muted">Add a web address for ${esc(acct.name)} in Settings.</p>`) : '<p class="muted">Add your email accounts in Settings.</p>')
@@ -969,7 +970,8 @@ function renderDetail() {
 
 /* A quiet landing zone for uncategorised material. All changes are explicit. */
 function renderInbox() {
-  const notes = looseNotes().sort(byNewest('updatedAt')), entries = looseItems();
+  const notes = looseNotes().sort(byNewest('updatedAt')), entries = looseItems(), books = looseBooks();
+  const bookTopics = [...new Set([...BOOK_TOPICS, ...data.library.map(b => b.category).filter(c => c && !/^(uncategoris[ez]d|other)$/i.test(c))])];
   const options = data.items.map(i => `<option value="${esc(i.id)}">${esc(i.title)}</option>`).join('');
   const areas = REGIONS.filter(r => !/^(uncategoris[ez]d|inbox|general)$/i.test(r.name));
   $('#page').innerHTML = head('Inbox', 'Capture first. Sort when ready. Nothing is moved automatically.', '<button class="primary" data-inbox-focus>+ Capture</button>')
@@ -977,7 +979,9 @@ function renderInbox() {
     + `<section class="panel stack"><div class="row between"><h2>Unsorted notes · ${notes.length}</h2><button class="quiet" data-nav="notes">Notebook →</button></div>`
     + (notes.length ? notes.map(n => `<div class="inbox-row"><div class="inbox-main"><strong>${esc(n.title || n.body.slice(0,80) || 'Untitled')}</strong><p class="muted tiny">${esc(n.body.slice(0,160))}</p></div><div class="row"><select data-inbox-note="${esc(n.id)}" aria-label="Connect note to project"><option value="">Connect to a project…</option>${options}</select><button data-note-edit="${esc(n.id)}">Edit</button></div></div>`).join('') : '<p class="muted">No unsorted notes.</p>')
     + `</section><section class="panel stack" style="margin-top:18px"><h2>Entries needing an area · ${entries.length}</h2>`
-    + (entries.length ? entries.map(i => `<div class="inbox-row"><div class="inbox-main"><strong>${esc(i.title)}</strong><p class="muted tiny">${esc(i.type)} · ${esc(i.status)}</p></div><div class="row"><select data-inbox-area="${esc(i.id)}" aria-label="Choose area for ${esc(i.title)}"><option value="">Choose area…</option>${areas.map(r => `<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('')}</select><button data-open="${esc(i.id)}">Open</button></div></div>`).join('') : '<p class="muted">Everything has an area.</p>') + '</section>';
+    + (entries.length ? entries.map(i => `<div class="inbox-row"><div class="inbox-main"><strong>${esc(i.title)}</strong><p class="muted tiny">${esc(i.type)} · ${esc(i.status)}</p></div><div class="row"><select data-inbox-area="${esc(i.id)}" aria-label="Choose area for ${esc(i.title)}"><option value="">Choose area…</option>${areas.map(r => `<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('')}</select><button data-open="${esc(i.id)}">Open</button></div></div>`).join('') : '<p class="muted">Everything has an area.</p>')
+    + `</section><section class="panel stack" style="margin-top:18px"><div class="row between"><h2>Books needing a subject · ${books.length}</h2><button class="quiet" data-nav="library">Library →</button></div>`
+    + (books.length ? books.map(b => `<div class="inbox-row"><div class="inbox-main"><strong>${esc(b.title)}</strong><p class="muted tiny">${esc(b.author || 'Unknown author')}</p></div><div class="row"><select data-inbox-book="${esc(b.id)}" aria-label="Choose book subject"><option value="">Choose subject…</option>${bookTopics.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('')}</select><button data-book-topic="${esc(b.id)}">Custom</button></div></div>`).join('') : '<p class="muted">All your books have a subject.</p>') + '</section>';
   $('#inboxCapture').onsubmit = e => {
     e.preventDefault();
     const thought = String(new FormData(e.target).get('thought') || '').trim();
@@ -1046,7 +1050,7 @@ function renderLibrary() {
     groups.get(cat).push(n);
   }
   $('#page').innerHTML = head('Your library', 'Organise books by subject and see what you are reading.', '<button class="primary" data-extra-new="library">+ Add book</button>')
-    + (data.library.length ? [...groups].sort((a, b) => a[0].localeCompare(b[0])).map(([cat, list]) => `<section class="topic"><h3>${esc(cat)} <span class="tiny muted">${list.length}</span></h3><div class="extra-list">${list.map(n => `<article class="extra-row"><div><h3>${esc(n.title)}</h3><p class="muted">${esc(n.author || '')} · ${esc(n.status || 'To read')}</p><p>${esc(n.body || '')}</p></div><div class="row"><button data-book-topic="${esc(n.id)}">Topic</button><button data-locate="book:${esc(n.id)}">Map</button><button data-extra-edit="library:${esc(n.id)}">Edit</button></div></article>`).join('')}</div></section>`).join('') : '<div class="empty">Your books will appear here.</div>');
+    + (data.library.length ? [...groups].sort((a, b) => a[0].localeCompare(b[0])).map(([cat, list]) => /^(uncategoris[ez]d|other)$/i.test(cat) ? `<section class="topic"><div class="row between"><h3>Needs a subject <span class="tiny muted">${list.length}</span></h3><button class="primary" data-nav="inbox">Organise books →</button></div><p class="muted tiny">Your unsorted books are kept safe in the Inbox instead of crowding your library.</p></section>` : `<section class="topic"><h3>${esc(cat)} <span class="tiny muted">${list.length}</span></h3><div class="extra-list">${list.map(n => `<article class="extra-row"><div><h3>${esc(n.title)}</h3><p class="muted">${esc(n.author || '')} · ${esc(n.status || 'To read')}</p><p>${esc(n.body || '')}</p></div><div class="row"><button data-book-topic="${esc(n.id)}">Topic</button><button data-locate="book:${esc(n.id)}">Map</button><button data-extra-edit="library:${esc(n.id)}">Edit</button></div></article>`).join('')}</div></section>`).join('') : '<div class="empty">Your books will appear here.</div>');
 }
 function editBookTopic(id) {
   const book = data.library.find(x => x.id === id);
@@ -1625,6 +1629,7 @@ $('#content').addEventListener('change', e => {
   const el = e.target, d = el.dataset;
   if (d.inboxNote) { const n = data.notes.find(x => x.id === d.inboxNote); if (n && itemBy(el.value)) { n.itemId = el.value; n.updatedAt = now(); save(); toast('Note organised.'); } return; }
   if (d.inboxArea) { const i = itemBy(d.inboxArea); if (i && REGIONS.some(r => r.id === el.value)) { i.region = el.value; i.updatedAt = now(); save(); toast('Entry organised.'); } return; }
+  if (d.inboxBook) { const b = data.library.find(x => x.id === d.inboxBook); if (b && el.value && el.value.length <= 80) { b.category = el.value; save(); toast('Book organised.'); } return; }
   if (d.homePart) { data.settings.home[d.homePart] = el.checked; return persist(); }
   if (d.checkDone) {
     const c = data.checkups.find(x => x.id === d.checkDone);
