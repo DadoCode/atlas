@@ -1012,10 +1012,25 @@ function renderDirection() {
 }
 
 function renderMail() {
-  const accounts = data.settings.mail;
-  $('#page').innerHTML = head('Mail', 'Your email accounts in one place. Each opens that inbox in your browser.', '<button data-nav="appearance">Edit accounts</button>')
-    + `<div class="columns"><section class="card"><div class="kicker">Your accounts</div><div class="linkrows" style="margin-top:6px">${accounts.map(a => safeLink(a.url) ? `<a href="${esc(safeLink(a.url))}" target="_blank" rel="noopener noreferrer"><span>${esc(a.name)}</span><span class="muted">Open ↗</span></a>` : `<a href="#" data-nav="appearance"><span>${esc(a.name)}</span><span class="muted">Add a web address</span></a>`).join('') || '<p class="muted">No accounts yet.</p>'}</div><p class="info">Atlas never asks for or stores your email passwords. These links go to the official websites.</p></section>`
-    + `<section class="card"><div class="kicker">Not built yet</div><h2 style="margin:6px 0 8px">Messages inside Atlas</h2><p class="muted" style="margin:0">Showing your emails here needs a secure sign-in to Google and Microsoft. That is being researched and will only be switched on once it works and has been tested. Your workspace stays on this Mac either way.</p></section></div>`;
+  $('#page').innerHTML = head('Mail', 'Read-only overview from Apple Mail. Nothing is uploaded or sent.', '<button class="primary" id="refreshMail">Refresh inbox</button>')
+    + '<section class="panel stack"><h2>Your inbox</h2><p class="muted">Atlas asks macOS for permission to read Apple Mail. Gmail and Outlook accounts already set up in Apple Mail can appear here.</p><div id="nativeMailState" class="muted">Not connected yet. Click Refresh inbox.</div><div id="nativeMailList"></div></section>'
+    + '<div class="panel stack" style="margin-top:16px"><h3>Open your accounts directly</h3><div class="linkrows">' + data.settings.mail.map(a => safeLink(a.url) ? '<a href="' + esc(safeLink(a.url)) + '" target="_blank" rel="noopener noreferrer">' + esc(a.name) + ' ↗</a>' : '').join('') + '</div><p class="tiny muted">This is a Mac-only bridge. Atlas does not ask for or store your email password. The first refresh may open Mail or ask for macOS Automation permission.</p></div>';
+  $('#refreshMail').onclick = loadMailPreview;
+}
+async function loadMailPreview() {
+  const state = $('#nativeMailState'), list = $('#nativeMailList'), btn = $('#refreshMail');
+  if (!state || !list) return;
+  state.textContent = 'Reading Apple Mail…';
+  btn.disabled = true;
+  try {
+    const r = await fetch('/mail/preview', {headers: {'X-Atlas-Session': window.ATLAS_SESSION}, cache: 'no-store'});
+    if (!r.ok) throw Error('Mail access unavailable.');
+    const result = await r.json();
+    if (!result.available) throw Error(result.message || 'Apple Mail is unavailable.');
+    state.textContent = result.messages.length ? 'Showing up to 25 recent inbox messages. Read-only.' : 'No messages found. Check Apple Mail.';
+    list.innerHTML = result.messages.map(m => '<div class="inbox-row"><div class="inbox-main"><strong>' + esc(m.subject || '(No subject)') + '</strong><p class="muted tiny">' + esc(m.sender) + ' · ' + esc(m.received) + (m.read ? '' : ' · Unread') + '</p></div></div>').join('');
+  } catch (e) { state.textContent = e.message; list.innerHTML = ''; }
+  finally { btn.disabled = false; }
 }
 
 function renderBookmarks() {
