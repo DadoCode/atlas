@@ -697,7 +697,7 @@ function renderHome() {
    An organic network of projects, ideas, interests and (optionally) notes.
    Lines come only from links people made: an item's connections, or a note attached to an item. */
 const NODE_KINDS = [['project','Projects'], ['idea','Ideas'], ['interest','Interests'], ['note','Notes'], ['book','Books'], ['bookmark','Bookmarks'], ['sticky','Sticky notes'], ['checkup','Follow-ups']];
-let mapKinds = new Set(NODE_KINDS.map(([kind]) => kind)), mapSearch = '', mapFocus = false, mapZoom = 1, mapPan = {x: 0, y: 0}, mapCache = null;
+let mapKinds = new Set(['project', 'idea', 'interest']), mapSearch = '', mapFocus = false, mapZoom = 1, mapPan = {x: 0, y: 0}, mapCache = null;
 
 // All connectable records have one stable map identity; no record is moved or duplicated.
 function allMapRecords() {
