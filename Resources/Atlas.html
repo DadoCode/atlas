@@ -487,7 +487,7 @@ const itemBy = id => data.items.find(i => i.id === id);
 const looseNotes = () => data.notes.filter(n => !itemBy(n.itemId));
 const isLooseArea = region => /^(uncategoris[ez]d|inbox|general)$/i.test(regionOf({region}).name);
 const looseItems = () => data.items.filter(i => isLooseArea(i.region));
-const looseBooks = () => data.library.filter(b => !String(b.category || '').trim() || /^(uncategoris[ez]d|other)$/i.test(b.category.trim()));
+const looseBooks = () => data.library.filter(b => !String(b.category || '').trim() || /^(uncategoris[ez]d)$/i.test(b.category.trim()));
 
 const regionOf = i => REGIONS.find(r => r.id === i.region) || {id:i.region, name:i.region || 'Uncategorised', color:'#74828b'};
 const stickies = () => data.stickies;
@@ -971,7 +971,7 @@ function renderDetail() {
 /* A quiet landing zone for uncategorised material. All changes are explicit. */
 function renderInbox() {
   const notes = looseNotes().sort(byNewest('updatedAt')), entries = looseItems(), books = looseBooks();
-  const bookTopics = [...new Set([...BOOK_TOPICS, ...data.library.map(b => b.category).filter(c => c && !/^(uncategoris[ez]d|other)$/i.test(c))])];
+  const bookTopics = [...new Set([...BOOK_TOPICS, ...data.library.map(b => b.category).filter(c => c && !/^(uncategoris[ez]d)$/i.test(c))])];
   const options = data.items.map(i => `<option value="${esc(i.id)}">${esc(i.title)}</option>`).join('');
   const areas = REGIONS.filter(r => !/^(uncategoris[ez]d|inbox|general)$/i.test(r.name));
   $('#page').innerHTML = head('Inbox', 'Capture first. Sort when ready. Nothing is moved automatically.', '<button class="primary" data-inbox-focus>+ Capture</button>')
@@ -1050,7 +1050,7 @@ function renderLibrary() {
     groups.get(cat).push(n);
   }
   $('#page').innerHTML = head('Your library', 'Organise books by subject and see what you are reading.', '<button class="primary" data-extra-new="library">+ Add book</button>')
-    + (data.library.length ? [...groups].sort((a, b) => a[0].localeCompare(b[0])).map(([cat, list]) => /^(uncategoris[ez]d|other)$/i.test(cat) ? `<section class="topic"><div class="row between"><h3>Needs a subject <span class="tiny muted">${list.length}</span></h3><button class="primary" data-nav="inbox">Organise books →</button></div><p class="muted tiny">Your unsorted books are kept safe in the Inbox instead of crowding your library.</p></section>` : `<section class="topic"><h3>${esc(cat)} <span class="tiny muted">${list.length}</span></h3><div class="extra-list">${list.map(n => `<article class="extra-row"><div><h3>${esc(n.title)}</h3><p class="muted">${esc(n.author || '')} · ${esc(n.status || 'To read')}</p><p>${esc(n.body || '')}</p></div><div class="row"><button data-book-topic="${esc(n.id)}">Topic</button><button data-locate="book:${esc(n.id)}">Map</button><button data-extra-edit="library:${esc(n.id)}">Edit</button></div></article>`).join('')}</div></section>`).join('') : '<div class="empty">Your books will appear here.</div>');
+    + (data.library.length ? [...groups].sort((a, b) => a[0].localeCompare(b[0])).map(([cat, list]) => /^(uncategoris[ez]d)$/i.test(cat) ? `<section class="topic"><div class="row between"><h3>Needs a subject <span class="tiny muted">${list.length}</span></h3><button class="primary" data-nav="inbox">Organise books →</button></div><p class="muted tiny">Your unsorted books are kept safe in the Inbox instead of crowding your library.</p></section>` : `<section class="topic"><h3>${esc(cat)} <span class="tiny muted">${list.length}</span></h3><div class="extra-list">${list.map(n => `<article class="extra-row"><div><h3>${esc(n.title)}</h3><p class="muted">${esc(n.author || '')} · ${esc(n.status || 'To read')}</p><p>${esc(n.body || '')}</p></div><div class="row"><button data-book-topic="${esc(n.id)}">Topic</button><button data-locate="book:${esc(n.id)}">Map</button><button data-extra-edit="library:${esc(n.id)}">Edit</button></div></article>`).join('')}</div></section>`).join('') : '<div class="empty">Your books will appear here.</div>');
 }
 function editBookTopic(id) {
   const book = data.library.find(x => x.id === id);
