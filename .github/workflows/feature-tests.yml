@@ -64,5 +64,5 @@ jobs:
         run: |
           zip -q -X /tmp/atlas-rc-update.zip Sources/Atlas.swift Resources/Atlas.html Resources/start.py Resources/Atlas.icns
           unzip -Z -1 /tmp/atlas-rc-update.zip | sort > /tmp/atlas-actual-manifest
-          printf '%s\\n' Resources/Atlas.html Resources/Atlas.icns Resources/start.py Sources/Atlas.swift | sort > /tmp/atlas-expected-manifest
+          printf '%s\n' Resources/Atlas.html Resources/Atlas.icns Resources/start.py Sources/Atlas.swift | sort > /tmp/atlas-expected-manifest
           diff -u /tmp/atlas-expected-manifest /tmp/atlas-actual-manifest
