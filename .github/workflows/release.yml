@@ -23,6 +23,8 @@ jobs:
           bash -n Resources/apply-update.sh
           bash -n install.sh
       - name: Validate archive contents and block private files
+        env:
+          ATLAS_PRIVATE_TERMS: ${{ secrets.ATLAS_PRIVATE_TERMS }}
         run: |
           python3 Tests/audit_publication.py
           mkdir -p dist
