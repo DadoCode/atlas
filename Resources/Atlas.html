@@ -1313,14 +1313,47 @@ function editMedia(id) {
 /* ---------- Local data: export, import, GitHub listing ---------- */
 const UPDATE_HINT = 'Export a local JSON backup before making changes. Preserve existing IDs and unrelated records. Never commit or upload workspace data.';
 function downloadJSON() {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2) + '\n'], {type: 'application/json'}));
+  const payload = JSON.stringify(data, null, 2) + '\n';
+  if (window.webkit?.messageHandlers?.atlasExport) {
+    window.webkit.messageHandlers.atlasExport.postMessage(payload);
+    return;
+  }
+  const url = URL.createObjectURL(new Blob([payload], {type: 'application/json'}));
   const a = document.createElement('a');
   a.href = url;
   a.download = 'atlas-data.json';
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-  toast('JSON export created.');
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  toast('Export requested — check your browser downloads.');
 }
+window.atlasExportFinished = saved => {
+  toast(saved ? 'Workspace saved to the selected file.' : 'Export cancelled or could not be saved.');
+};
+window.atlasImportData = async text => {
+  try {
+    const next = validate(JSON.parse(text));
+    if (!confirm(`Replace local workspace with ${next.items.length} entries and ${next.notes.length} notes? Keep a backup of your current data.`)) return false;
+    const old = data;
+    data = next;
+    readFailed = false;
+    storageOK = true;
+    selected = data.items[0]?.id || '';
+    data.updatedAt = now();
+    const saved = await persist(true);
+    if (!saved) {
+      data = old;
+      render();
+      toast('Import could not be saved. Previous data is still available.');
+      return false;
+    }
+    render();
+    toast('Workspace imported and saved.');
+    return true;
+  } catch (err) {
+    toast('Import failed: ' + err.message);
+    return false;
+  }
+};
 async function importJSON(e) {
   const file = e.target.files[0];
   if (!file) return;
@@ -1568,7 +1601,10 @@ $('#content').addEventListener('click', e => {
   }
   else if (el.id === 'editDirection') editDirection();
   else if (el.id === 'exportData') downloadJSON();
-  else if (el.id === 'importData') $('#fileInput').click();
+  else if (el.id === 'importData') {
+    if (window.webkit?.messageHandlers?.atlasImport) window.webkit.messageHandlers.atlasImport.postMessage('open');
+    else $('#fileInput').click();
+  }
   else if (el.id === 'repoSync') syncRepos();
   else if (el.id === 'copyPrompt') {
     if (navigator.clipboard?.writeText) navigator.clipboard.writeText(UPDATE_HINT).then(() => toast('Instructions copied.')).catch(() => prompt('Copy these instructions:', UPDATE_HINT));
