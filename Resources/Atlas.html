@@ -114,6 +114,15 @@ h1,h2,h3{margin:0;font-weight:600}
 .extra-row h3{font-size:15px;margin:0 0 3px}.extra-row p{margin:2px 0}
 .extra-row a{color:var(--muted);text-decoration:none;white-space:nowrap}
 .topic{margin:0 0 26px}.topic h3{font:400 22px var(--serif);margin:0 0 4px}
+.topic-collapse{margin:0;border-bottom:1px solid var(--line)}
+.topic-collapse>summary{list-style:none;display:flex;align-items:center;gap:10px;padding:15px 0;cursor:pointer;user-select:none}
+.topic-collapse>summary::-webkit-details-marker{display:none}
+.topic-collapse>summary::before{content:'›';font:24px var(--sans);color:var(--muted);transition:transform .15s}
+.topic-collapse[open]>summary::before{transform:rotate(90deg)}
+.topic-collapse>summary h3{margin:0}
+.topic-collapse>summary:hover h3{text-decoration:underline;text-underline-offset:4px}
+.topic-collapse>.extra-list{padding:0 0 12px 34px}
+.topic-collapse>summary:focus-visible{outline:2px solid var(--ink);outline-offset:3px;border-radius:5px}
 .linkrows a{display:flex;justify-content:space-between;padding:11px 0;border-bottom:1px solid var(--line);text-decoration:none}
 .info{color:var(--muted);font-size:12px;margin:12px 0 0}
 .linkslist{display:flex;flex-direction:column;gap:4px;align-items:flex-start}
@@ -1028,6 +1037,18 @@ function renderBookmarks() {
     + `<div class="extra-list">${data.bookmarks.map(n => `<article class="extra-row"><div><h3>${esc(n.title)}</h3><p class="muted">${esc(n.category || 'General')}</p><p>${esc(n.body || '')}</p></div><div class="row">${extLink('Open', n.url)}<button data-locate="bookmark:${esc(n.id)}">Map</button><button data-extra-edit="bookmarks:${esc(n.id)}">Edit</button></div></article>`).join('') || '<p class="muted">Nothing saved yet. Add your first entry.</p>'}</div>`;
 }
 
+const expandedCollectionGroups = new Set();
+function collectionGroup(category, type, count, content) {
+  const key = type + ':' + category;
+  return `<details class="topic topic-collapse" data-collection-group="${esc(key)}" ${expandedCollectionGroups.has(key) ? 'open' : ''}><summary data-toggle-collection="${esc(key)}"><h3>${esc(category)} <span class="tiny muted">${count}</span></h3></summary>${content}</details>`;
+}
+document.addEventListener('click', e => {
+  const summary = e.target.closest?.('summary[data-toggle-collection]');
+  if (!summary) return;
+  const key = summary.dataset.toggleCollection;
+  if (expandedCollectionGroups.has(key)) expandedCollectionGroups.delete(key);
+  else expandedCollectionGroups.add(key);
+});
 function renderLibrary() {
   const groups = new Map();
   for (const n of data.library) {
@@ -1036,7 +1057,7 @@ function renderLibrary() {
     groups.get(cat).push(n);
   }
   $('#page').innerHTML = head('Your library', 'Organise books by subject and see what you are reading.', '<button class="primary" data-extra-new="library">+ Add book</button>')
-    + (data.library.length ? [...groups].sort((a, b) => a[0].localeCompare(b[0])).map(([cat, list]) => /^(uncategoris[ez]d)$/i.test(cat) ? `<section class="topic"><div class="row between"><h3>Needs a subject <span class="tiny muted">${list.length}</span></h3><button class="primary" data-nav="inbox">Organise books →</button></div><p class="muted tiny">Your unsorted books are kept safe in the Inbox instead of crowding your library.</p></section>` : `<section class="topic"><h3>${esc(cat)} <span class="tiny muted">${list.length}</span></h3><div class="extra-list">${list.map(n => `<article class="extra-row"><div><h3>${esc(n.title)}</h3><p class="muted">${esc(n.author || '')} · ${esc(n.status || 'To read')}</p><p>${esc(n.body || '')}</p></div><div class="row"><button data-book-topic="${esc(n.id)}">Topic</button><button data-locate="book:${esc(n.id)}">Map</button><button data-extra-edit="library:${esc(n.id)}">Edit</button></div></article>`).join('')}</div></section>`).join('') : '<div class="empty">Your books will appear here.</div>');
+    + (data.library.length ? [...groups].sort((a, b) => a[0].localeCompare(b[0])).map(([cat, list]) => /^(uncategoris[ez]d)$/i.test(cat) ? `<section class="topic"><div class="row between"><h3>Needs a subject <span class="tiny muted">${list.length}</span></h3><button class="primary" data-nav="inbox">Organise books →</button></div><p class="muted tiny">Your unsorted books are kept safe in the Inbox instead of crowding your library.</p></section>` : collectionGroup(cat, 'books', list.length, `<div class="extra-list">${list.map(n => `<article class="extra-row"><div><h3>${esc(n.title)}</h3><p class="muted">${esc(n.author || '')} · ${esc(n.status || 'To read')}</p><p>${esc(n.body || '')}</p></div><div class="row"><button data-book-topic="${esc(n.id)}">Topic</button><button data-locate="book:${esc(n.id)}">Map</button><button data-extra-edit="library:${esc(n.id)}">Edit</button></div></article>`).join('')}</div>`)).join('') : '<div class="empty">Your books will appear here.</div>');
 }
 function editBookTopic(id) {
   const book = data.library.find(x => x.id === id);
@@ -1062,7 +1083,7 @@ function renderMedia() {
   $('#page').innerHTML = head('Your TV library', 'Browse by genre without losing what you have watched or where to continue.', '<button class="primary" data-media-new>+ Add show</button>')
     + `<div class="filters"><button data-media-status="All" class="${mediaStatus === 'All' ? 'selected' : ''}">All · ${all.length}</button><button data-media-status="Continue" class="${mediaStatus === 'Continue' ? 'selected' : ''}">Continue · ${continueCount}</button><button data-media-status="Watched" class="${mediaStatus === 'Watched' ? 'selected' : ''}">Watched</button></div>`
     + [...groups].sort(([a], [b]) => a === 'Needs a genre' ? 1 : b === 'Needs a genre' ? -1 : a.localeCompare(b))
-      .map(([category, entries]) => `<section class="topic"><h3>${esc(category)} <span class="tiny muted">${entries.length}</span></h3><div class="extra-list">${entries.map(n => `<article class="extra-row"><div><h3>${esc(n.title)}</h3><p class="muted">${esc(n.status)}${n.body ? ' · ' + esc(n.body) : ''}</p></div><div class="row"><select data-media-genre="${esc(n.id)}" aria-label="Genre for ${esc(n.title)}">${genres.map(g => `<option value="${esc(g)}" ${String(n.category || 'Needs a genre') === g ? 'selected' : ''}>${esc(g)}</option>`).join('')}</select><button data-media-edit="${esc(n.id)}">Edit</button></div></article>`).join('')}</div></section>`).join('')
+      .map(([category, entries]) => collectionGroup(category, 'tv', entries.length, `<div class="extra-list">${entries.map(n => `<article class="extra-row"><div><h3>${esc(n.title)}</h3><p class="muted">${esc(n.status)}${n.body ? ' · ' + esc(n.body) : ''}</p></div><div class="row"><select data-media-genre="${esc(n.id)}" aria-label="Genre for ${esc(n.title)}">${genres.map(g => `<option value="${esc(g)}" ${String(n.category || 'Needs a genre') === g ? 'selected' : ''}>${esc(g)}</option>`).join('')}</select><button data-media-edit="${esc(n.id)}">Edit</button></div></article>`).join('')}</div>`)).join('')
     + (!shown.length ? '<div class="empty">No shows in this filter.</div>' : '');
 }
 
