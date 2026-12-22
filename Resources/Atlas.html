@@ -1062,9 +1062,22 @@ function editBookTopic(id) {
   });
 }
 
+const MEDIA_GENRES = ['Comedy', 'Drama', 'Crime & thriller', 'Science fiction & fantasy', 'Superheroes & action', 'Animation', 'Historical & period', 'Horror & suspense', 'Documentary & sport'];
+let mediaStatus = 'All';
 function renderMedia() {
-  $('#page').innerHTML = head('Your watchlist', 'Shows you have watched and where to pick up again.', '<button class="primary" data-media-new>+ Add show</button>')
-    + `<div class="extra-list">${data.media.map(n => `<article class="extra-row"><div><h3>${esc(n.title)}</h3><p class="muted">${esc(n.status)}</p><p>${esc(n.body || '')}</p></div><button data-media-edit="${esc(n.id)}">Edit</button></article>`).join('')}</div>`;
+  const all = data.media, shown = all.filter(n => mediaStatus === 'All' || n.status === mediaStatus), groups = new Map();
+  for (const n of shown) {
+    const category = String(n.category || 'Needs a genre').trim() || 'Needs a genre';
+    if (!groups.has(category)) groups.set(category, []);
+    groups.get(category).push(n);
+  }
+  const genres = [...new Set([...MEDIA_GENRES, ...all.map(n => n.category || 'Needs a genre')])];
+  const continueCount = all.filter(n => n.status === 'Continue').length;
+  $('#page').innerHTML = head('Your TV library', 'Browse by genre without losing what you have watched or where to continue.', '<button class="primary" data-media-new>+ Add show</button>')
+    + `<div class="filters"><button data-media-status="All" class="${mediaStatus === 'All' ? 'selected' : ''}">All · ${all.length}</button><button data-media-status="Continue" class="${mediaStatus === 'Continue' ? 'selected' : ''}">Continue · ${continueCount}</button><button data-media-status="Watched" class="${mediaStatus === 'Watched' ? 'selected' : ''}">Watched</button></div>`
+    + [...groups].sort(([a], [b]) => a === 'Needs a genre' ? 1 : b === 'Needs a genre' ? -1 : a.localeCompare(b))
+      .map(([category, entries]) => `<section class="topic"><h3>${esc(category)} <span class="tiny muted">${entries.length}</span></h3><div class="extra-list">${entries.map(n => `<article class="extra-row"><div><h3>${esc(n.title)}</h3><p class="muted">${esc(n.status)}${n.body ? ' · ' + esc(n.body) : ''}</p></div><div class="row"><select data-media-genre="${esc(n.id)}" aria-label="Genre for ${esc(n.title)}">${genres.map(g => `<option value="${esc(g)}" ${String(n.category || 'Needs a genre') === g ? 'selected' : ''}>${esc(g)}</option>`).join('')}</select><button data-media-edit="${esc(n.id)}">Edit</button></div></article>`).join('')}</div></section>`).join('')
+    + (!shown.length ? '<div class="empty">No shows in this filter.</div>' : '');
 }
 
 function renderChess() {
@@ -1302,10 +1315,10 @@ function editExtra(k, id) {
 
 function editMedia(id) {
   const n = data.media.find(x => x.id === id) || {};
-  modal('TV & media', `<div class="stack">${field('Title', inp('title', n.title || '', true))}${field('Status', sel('status', ['Watched', 'Continue', 'To watch', 'Finished', 'Paused'].map(x => [x, x]), n.status || 'To watch'))}${field('Season / notes', area('body', n.body || '', 4))}</div>`, f => {
+  modal('TV & media', `<div class="stack">${field('Title', inp('title', n.title || '', true))}${field('Status', sel('status', ['Watched', 'Continue', 'To watch', 'Finished', 'Paused'].map(x => [x, x]), n.status || 'To watch'))}${field('Genre', sel('category', [...new Set([...MEDIA_GENRES, ...data.media.map(x => x.category).filter(Boolean), 'Needs a genre'])].map(x => [x, x]), n.category || 'Needs a genre'))}${field('Season / notes', area('body', n.body || '', 4))}}</div>`, f => {
     const title = String(f.get('title')).trim();
     if (!title) throw Error('Title required');
-    const entry = {...n, id: n.id || uid(), title, status: String(f.get('status')), body: String(f.get('body') || '')};
+    const entry = {...n, id: n.id || uid(), title, status: String(f.get('status')), category: String(f.get('category') || 'Needs a genre'), body: String(f.get('body') || '')};
     if (id) data.media[data.media.indexOf(n)] = entry;
     else data.media.push(entry);
     save();
@@ -1556,6 +1569,7 @@ $('#content').addEventListener('click', e => {
   else if (d.bookTopic) editBookTopic(d.bookTopic);
   else if ('mediaNew' in d) editMedia();
   else if (d.mediaEdit) editMedia(d.mediaEdit);
+  else if (d.mediaStatus) { mediaStatus = d.mediaStatus; renderMedia(); }
   else if ('clearSearch' in d) { query = ''; render(); }
   else if (d.zoom) {
     if (d.zoom === 'reset') { mapZoom = 1; mapPan = {x: 0, y: 0}; }
@@ -1629,6 +1643,7 @@ $('#content').addEventListener('change', e => {
   const el = e.target, d = el.dataset;
   if (d.inboxNote) { const n = data.notes.find(x => x.id === d.inboxNote); if (n && itemBy(el.value)) { n.itemId = el.value; n.updatedAt = now(); save(); toast('Note organised.'); } return; }
   if (d.inboxArea) { const i = itemBy(d.inboxArea); if (i && REGIONS.some(r => r.id === el.value)) { i.region = el.value; i.updatedAt = now(); save(); toast('Entry organised.'); } return; }
+  if (d.mediaGenre) { const n = data.media.find(x => x.id === d.mediaGenre); if (n && el.value && el.value.length <= 80) { n.category = el.value; save(); toast('Genre updated.'); } return; }
   if (d.inboxBook) { const b = data.library.find(x => x.id === d.inboxBook); if (b && el.value && el.value.length <= 80) { b.category = el.value; save(); toast('Book organised.'); } return; }
   if (d.homePart) { data.settings.home[d.homePart] = el.checked; return persist(); }
   if (d.checkDone) {
