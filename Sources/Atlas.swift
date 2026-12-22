@@ -125,7 +125,7 @@ final class AtlasApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKU
                 } else {
                     saved = false
                 }
-                self?.webView.evaluateJavaScript("window.atlasExportFinished(\\(saved ? "true" : "false"))") { _, _ in }
+                self?.webView.evaluateJavaScript("window.atlasExportFinished(\(saved ? "true" : "false"))") { _, _ in }
             }
         } else if message.name == "atlasImport" {
             let panel = NSOpenPanel()
