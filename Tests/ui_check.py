@@ -91,6 +91,14 @@ async def flows(page):
     await page.click('#editor button[type=submit]')
     await check('custom book topic saved', "data.library.find(b => b.id === 'b-1').category === 'Environmental history'")
     await page.evaluate("data.library.find(b => b.id === 'b-1').category = 'Philosophy & religion'; save()")
+    # TV genres are editable without changing playback progress or existing IDs.
+    await page.evaluate("go('media')")
+    await check('uncategorised TV remains accessible', "!!document.querySelector('[data-media-genre=\\\"m-1\\\"]')")
+    await page.select_option('[data-media-genre="m-1"]', 'Comedy')
+    await check('genre saved', "data.media.find(m => m.id === 'm-1').category === 'Comedy' && data.media.find(m => m.id === 'm-1').body === 'S2 E4'")
+    await page.click('[data-media-status="Continue"]')
+    await check('continue filter', "mediaStatus === 'Continue' && document.querySelectorAll('[data-media-genre]').length === 1")
+    await page.evaluate("delete data.media.find(m => m.id === 'm-1').category; mediaStatus = 'All'; save()")
     # Clicking a map node keeps the neural map and shows the node.
     await page.evaluate("go('map')")
     node = page.locator('[data-map-node="p-site"] circle.core')
