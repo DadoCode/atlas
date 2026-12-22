@@ -56,7 +56,7 @@ cat > "$BUILD/Atlas.app/Contents/Info.plist" <<'PLIST'
   <key>CFBundleShortVersionString</key><string>ATLAS_VERSION</string>
   <key>CFBundleVersion</key><string>ATLAS_BUILD</string>
   <key>LSMinimumSystemVersion</key><string>12.0</string>
-  <key>NSHighResolutionCapable</key><true/>\n  <key>NSAppleEventsUsageDescription</key><string>Atlas reads your Apple Mail inbox after your permission; it never sends or changes messages.</string>
+  <key>NSHighResolutionCapable</key><true/>
   <key>CFBundleIconFile</key><string>Atlas.icns</string>
   <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
 </dict></plist>

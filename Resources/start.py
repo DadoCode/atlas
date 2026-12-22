@@ -48,37 +48,11 @@ def wallpaper_mime(content):
  for typ in ('image/png','image/jpeg','image/webp'):
   if valid_wallpaper(content, typ): return typ
  return None
-# Read-only Apple Mail integration. macOS requests Automation permission.
-# Mail stays the account provider; no passwords, tokens or message bodies are stored.
-MAIL_SCRIPT = "on cleanText(valueToClean)\n  try\n    set v to valueToClean as text\n  on error\n    set v to \"\"\n  end try\n  set oldDelimiters to AppleScript's text item delimiters\n  set AppleScript's text item delimiters to {ASCII character 30, ASCII character 31, return, linefeed}\n  set fragments to text items of v\n  set AppleScript's text item delimiters to \" \"\n  set v to fragments as text\n  set AppleScript's text item delimiters to oldDelimiters\n  return v\nend cleanText\n\nset outLines to {}\ntell application \"Mail\"\n  set totalMessages to count of messages of inbox\n  set pageSize to 25\n  if totalMessages < pageSize then set pageSize to totalMessages\n  repeat with n from 1 to pageSize\n    try\n      set m to message n of inbox\n      set s to my cleanText(subject of m)\n      set f to my cleanText(sender of m)\n      set d to my cleanText(date received of m)\n      set readFlag to read status of m as text\n      set end of outLines to (s & (ASCII character 31) & f & (ASCII character 31) & d & (ASCII character 31) & readFlag)\n    end try\n  end repeat\nend tell\nset oldDelimiters to AppleScript's text item delimiters\nset AppleScript's text item delimiters to ASCII character 30\nset resultText to outLines as text\nset AppleScript's text item delimiters to oldDelimiters\nreturn resultText"
-def local_mail_preview():
- import subprocess
- try:
-  completed = subprocess.run(['/usr/bin/osascript', '-e', MAIL_SCRIPT],
-   capture_output=True, text=True, timeout=18, check=False)
- except (OSError, subprocess.TimeoutExpired):
-  return {'available':False,'message':'Apple Mail did not respond. Open Mail and try again.'}
- if completed.returncode:
-  # Do not echo script errors: system errors can contain account identifiers.
-  return {'available':False,'message':'Could not read Apple Mail. Check that an account is configured and allow Automation access if macOS asks.'}
- records=[]
- for line in completed.stdout.strip().split(chr(30)):
-  fields=line.split(chr(31))
-  if len(fields)!=4: continue
-  subject,sender,received,read=fields
-  records.append({'subject':subject[:500],'sender':sender[:500],
-                  'received':received[:160], 'read':read.strip().lower()=='true'})
- return {'available':True,'messages':records}
-
 class Handler(BaseHTTPRequestHandler):
  def allowed(self): return self.headers.get('Host')==f'127.0.0.1:{server.server_port}'
  def authorise(self): return self.allowed() and secrets.compare_digest(self.headers.get('X-Atlas-Session',''),token)
  def do_GET(self):
   parsed=urlsplit(self.path)
-  if parsed.path=='/mail/preview':
-   if not self.authorise(): self.send_error(403);return
-   payload=json.dumps(local_mail_preview(),ensure_ascii=True).encode('utf-8')
-   self.send_response(200);self.send_header('Content-Type','application/json; charset=utf-8');self.send_header('Cache-Control','no-store');self.send_header('X-Content-Type-Options','nosniff');self.end_headers();self.wfile.write(payload);return
   if parsed.path=='/wallpaper':
    if not self.authorise(): self.send_error(403);return
    if not wallpaper.exists(): self.send_response(204);self.send_header('Cache-Control','no-store');self.end_headers();return

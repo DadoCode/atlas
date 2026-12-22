@@ -56,14 +56,6 @@ jobs:
         run: |
           python3 -m unittest discover -s Tests -p 'test_publication_audit.py' -v
           python3 -m py_compile Resources/start.py
-          python3 - <<'PY'
-          import ast
-          from pathlib import Path
-          module = ast.parse(Path('Resources/start.py').read_text())
-          assignment = next(node for node in module.body if isinstance(node, ast.Assign) and any(isinstance(target, ast.Name) and target.id == 'MAIL_SCRIPT' for target in node.targets))
-          Path('/tmp/atlas-mail-check.applescript').write_text(ast.literal_eval(assignment.value))
-          PY
-          osacompile -o /tmp/atlas-mail-check.scpt /tmp/atlas-mail-check.applescript
           bash -n Resources/apply-update.sh
           bash -n install.sh
           xcrun swiftc -O Sources/Atlas.swift -framework Cocoa -framework WebKit -o /tmp/atlas-dev-smoke
