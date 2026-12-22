@@ -446,6 +446,7 @@ function flushSave() {
       const r = await fetch('/save', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Atlas-Session': window.ATLAS_SESSION}, body: payload});
       if (!r.ok) throw Error('Save failed');
       if (generation === saveGeneration) $('#storageLabel').textContent = 'Saved locally';
+      return true;
     }).catch(() => {
       $('#storageLabel').textContent = 'Disk save failed';
       toast('Disk save failed — export a backup');
