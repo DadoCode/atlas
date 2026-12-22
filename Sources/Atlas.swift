@@ -2,10 +2,11 @@ import Cocoa
 import Foundation
 import CryptoKit
 import WebKit
+import UniformTypeIdentifiers
 
 // Atlas native macOS shell. All workspace records are persisted by the local
 // Python/SQLite service under ~/.atlas. This window doesn't require Chrome.
-final class AtlasApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate {
+final class AtlasApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
     private var window: NSWindow!
     private var webView: WKWebView!
     private var server: Process?
@@ -74,6 +75,8 @@ final class AtlasApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKU
 
     private func createWindow() {
         let config = WKWebViewConfiguration()
+        config.userContentController.add(self, name: "atlasExport")
+        config.userContentController.add(self, name: "atlasImport")
         // Persistent local WebKit storage is used for UI preferences and themes.
         config.websiteDataStore = .default()
         let web = WKWebView(frame: .zero, configuration: config)
@@ -99,6 +102,64 @@ final class AtlasApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKU
             <body style="margin:0;background:#f7f5f0;color:#353632;font:14px -apple-system, sans-serif;display:grid;place-items:center;height:100vh">
             Opening your workspace…</body></html>
             """, baseURL: nil)
+    }
+
+    // File access is initiated by the user, with a native macOS file panel.
+    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard message.frameInfo.isMainFrame,
+              message.frameInfo.securityOrigin.host == "127.0.0.1",
+              localURL != nil else { return }
+        if message.name == "atlasExport", let payload = message.body as? String {
+            guard payload.utf8.count < 50_000_000 else {
+                webView.evaluateJavaScript("window.atlasExportFinished(false)") { _, _ in }
+                return
+            }
+            let panel = NSSavePanel()
+            panel.nameFieldStringValue = "atlas-data.json"
+            panel.allowedContentTypes = [.json]
+            panel.canCreateDirectories = true
+            panel.beginSheetModal(for: window) { [weak self] response in
+                let saved: Bool
+                if response == .OK, let url = panel.url {
+                    saved = (try? payload.write(to: url, atomically: true, encoding: .utf8)) != nil
+                } else {
+                    saved = false
+                }
+                self?.webView.evaluateJavaScript("window.atlasExportFinished(\(saved ? "true" : "false"))") { _, _ in }
+            }
+        } else if message.name == "atlasImport" {
+            let panel = NSOpenPanel()
+            panel.allowedContentTypes = [.json]
+            panel.allowsMultipleSelection = false
+            panel.canChooseDirectories = false
+            panel.beginSheetModal(for: window) { [weak self] response in
+                guard response == .OK, let url = panel.url, let self = self else { return }
+                guard let contents = try? String(contentsOf: url, encoding: .utf8),
+                      contents.utf8.count < 50_000_000 else {
+                    self.showUpdateMessage("Import failed", "Choose a JSON workspace under 50 MB.")
+                    return
+                }
+                self.webView.callAsyncJavaScript(
+                    "return await window.atlasImportData(fileText)",
+                    arguments: ["fileText": contents], in: nil, in: .page
+                ) { [weak self] result in
+                    if case .failure = result {
+                        self?.showUpdateMessage("Import failed", "Atlas could not read the selected JSON file.")
+                    }
+                }
+            }
+        }
+    }
+
+    func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters,
+                 initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping ([URL]?) -> Void) {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.json]
+        panel.allowsMultipleSelection = parameters.allowsMultipleSelection
+        panel.canChooseDirectories = false
+        panel.beginSheetModal(for: window) { response in
+            completionHandler(response == .OK ? panel.urls : nil)
+        }
     }
 
     private func startLocalServer() {

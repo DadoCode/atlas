@@ -133,6 +133,11 @@ h1,h2,h3{margin:0;font-weight:600}
 .inline-title{font-weight:600}.inline-body{min-height:90px;white-space:pre-wrap}
 .inline-title:hover,.inline-body:hover,.inline-title:focus,.inline-body:focus{border-color:var(--line);background:var(--surface)}
 
+/* Organise without opening edit dialogs. */
+.inbox-row{display:flex;align-items:center;justify-content:space-between;gap:15px;padding:12px 0;border-top:1px solid var(--line)}
+.inbox-main{min-width:0;flex:1}.inbox-main p{margin:3px 0 0;overflow-wrap:anywhere;white-space:pre-wrap}
+.inbox-row select{max-width:230px}
+@media(max-width:700px){.inbox-row{align-items:stretch;flex-direction:column}.inbox-row select{max-width:none;flex:1}}
 /* Sticky board */
 .sticky-toolbar{display:flex;gap:6px;align-items:center;margin-bottom:16px}
 .sticky-toolbar button.active{background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -441,6 +446,7 @@ function flushSave() {
       const r = await fetch('/save', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Atlas-Session': window.ATLAS_SESSION}, body: payload});
       if (!r.ok) throw Error('Save failed');
       if (generation === saveGeneration) $('#storageLabel').textContent = 'Saved locally';
+      return true;
     }).catch(() => {
       $('#storageLabel').textContent = 'Disk save failed';
       toast('Disk save failed — export a backup');
@@ -479,6 +485,11 @@ function save() {
 }
 
 const itemBy = id => data.items.find(i => i.id === id);
+const looseNotes = () => data.notes.filter(n => !itemBy(n.itemId));
+const isLooseArea = region => /^(uncategoris[ez]d|inbox|general)$/i.test(regionOf({region}).name);
+const looseItems = () => data.items.filter(i => isLooseArea(i.region));
+const looseBooks = () => data.library.filter(b => !String(b.category || '').trim() || /^(uncategoris[ez]d)$/i.test(b.category.trim()));
+
 const regionOf = i => REGIONS.find(r => r.id === i.region) || {id:i.region, name:i.region || 'Uncategorised', color:'#74828b'};
 const stickies = () => data.stickies;
 const relatedOf = i => [...new Set([...i.related, ...data.items.filter(x => x.related.includes(i.id)).map(x => x.id)])].map(itemBy).filter(Boolean);
@@ -488,14 +499,14 @@ const relatedOf = i => [...new Set([...i.related, ...data.items.filter(x => x.re
 const SECTIONS = [
   ['home', 'Home', ['home']],
   ['projects', 'Projects', ['projects', 'direction']],
-  ['notes', 'Notes', ['notes', 'sticky']],
+  ['notes', 'Notes', ['inbox', 'notes', 'sticky']],
   ['collections', 'Collections', ['library', 'media', 'bookmarks', 'interests']],
   ['map', 'Map', ['map']],
   ['mail', 'Mail', ['mail']],
   ['settings', 'Settings', ['appearance', 'sync', 'chess']]
 ];
 const PAGE_LABELS = {
-  home: 'Home', projects: 'Projects', direction: 'Direction', notes: 'Notebook', sticky: 'Sticky notes',
+  home: 'Home', projects: 'Projects', direction: 'Direction', inbox: 'Inbox', notes: 'Notebook', sticky: 'Sticky notes',
   library: 'Books', media: 'TV & media', bookmarks: 'Bookmarks', interests: 'Interests', map: 'Map', mail: 'Mail',
   appearance: 'Appearance', sync: 'Local data & backups', chess: 'Chess.com', detail: 'Project'
 };
@@ -522,6 +533,7 @@ const PAGES = {
   projects: () => renderItems('project'),
   interests: () => renderItems('interest'),
   notes: renderNotes,
+  inbox: renderInbox,
   sticky: renderSticky,
   direction: renderDirection,
   mail: renderMail,
@@ -638,6 +650,8 @@ function renderHome() {
     reading ? `${reading} book${reading > 1 ? 's' : ''} in progress` : ''
   ].filter(Boolean).join(' · ');
 
+  const inboxCount = looseNotes().length + looseItems().length + looseBooks().length;
+  const inbox = `<section class="card stack" aria-label="Capture thoughts"><div class="cardhead"><h2>Clear your mind</h2><button class="quiet" data-nav="inbox">Inbox ${inboxCount ? '· ' + inboxCount : ''} →</button></div><form id="quickThought" class="stack"><textarea name="thought" rows="2" placeholder="What's on your mind?" aria-label="Capture a thought" required></textarea><button class="primary" type="submit">Capture thought</button></form><p class="muted tiny">${inboxCount ? inboxCount + ' things to organise when you feel like it.' : 'Nothing needs sorting.'}</p></section>`;
   const mail = !show.mail ? '' : `<section class="card" aria-label="Mail"><div class="mailtabs" role="tablist">${accounts.map((a, k) => `<button role="tab" aria-selected="${a === acct}" class="${a === acct ? 'on' : ''}" data-mail-tab="${k}">${esc(a.name)}</button>`).join('')}<button class="add" data-nav="appearance" aria-label="Add or edit email accounts" title="Add or edit email accounts">+</button></div>`
     + (acct ? (safeLink(acct.url) ? `<a class="mailopen" href="${esc(safeLink(acct.url))}" target="_blank" rel="noopener noreferrer"><span><strong>Open ${esc(acct.name)}</strong><span class="muted"> in your browser</span></span><span aria-hidden="true">↗</span></a>` : `<p class="muted">Add a web address for ${esc(acct.name)} in Settings.</p>`) : '<p class="muted">Add your email accounts in Settings.</p>')
     + `<p class="info">Messages can’t be shown inside Atlas yet: that needs Gmail and Outlook sign-in, which isn’t built. Until then each tab opens that inbox.</p></section>`;
@@ -663,7 +677,13 @@ function renderHome() {
     + `<form class="addline" id="checkAdd"><input name="what" placeholder="Waiting for…" aria-label="What you’re waiting for" required><input name="who" placeholder="From whom" aria-label="From whom"><input name="tag" placeholder="Tag" aria-label="Tag" list="checkTags"><select name="itemId" aria-label="Related project"><option value="">No project</option>${data.items.filter(i => i.type !== "interest").map(i => `<option value="${esc(i.id)}">${esc(i.title)}</option>`).join("")}</select><button class="primary">Add</button><datalist id="checkTags">${[...new Set(data.checkups.map(c => c.tag).filter(Boolean))].map(t => `<option value="${esc(t)}">`).join('')}</datalist></form></section>`;
 
   $('#page').innerHTML = `<header class="home-hero"><div class="kicker">${esc(new Date().toLocaleDateString('en-GB', {weekday: 'long', day: 'numeric', month: 'long'}))}</div><h1>${esc(greeting())}</h1><p class="muted">${esc(summary || 'A quiet day so far.')}</p></header>`
-    + `<div class="home-grid"><div class="home-col">${mail}${todo}</div><div class="home-col">${projects}${links}${checks}</div></div>`;
+    + `<div class="home-grid"><div class="home-col">${inbox}${todo}${mail}</div><div class="home-col">${projects}${checks}${links}</div></div>`;
+  const quickThought = $('#quickThought');
+  if (quickThought) quickThought.onsubmit = e => {
+    e.preventDefault();
+    const thought = String(new FormData(quickThought).get('thought') || '').trim();
+    if (thought) captureNote(thought);
+  };
   const form = $('#checkAdd');
   if (form) form.onsubmit = e => {
     e.preventDefault();
@@ -679,7 +699,7 @@ function renderHome() {
    An organic network of projects, ideas, interests and (optionally) notes.
    Lines come only from links people made: an item's connections, or a note attached to an item. */
 const NODE_KINDS = [['project','Projects'], ['idea','Ideas'], ['interest','Interests'], ['note','Notes'], ['book','Books'], ['bookmark','Bookmarks'], ['sticky','Sticky notes'], ['checkup','Follow-ups']];
-let mapKinds = new Set(NODE_KINDS.map(([kind]) => kind)), mapSearch = '', mapFocus = false, mapZoom = 1, mapPan = {x: 0, y: 0}, mapCache = null;
+let mapKinds = new Set(['project', 'idea', 'interest']), mapSearch = '', mapFocus = false, mapZoom = 1, mapPan = {x: 0, y: 0}, mapCache = null;
 
 // All connectable records have one stable map identity; no record is moved or duplicated.
 function allMapRecords() {
@@ -943,10 +963,31 @@ function renderDetail() {
     events = data.events.filter(e => e.itemId === i.id).sort(byNewest('date')),
     related = relatedOf(i), extraLinked = data.connections.filter(c => c.a === i.id || c.b === i.id).map(c => ({target:mapRecord(c.a === i.id ? c.b : c.a), label:c.label})).filter(x => x.target && !related.some(r => r.id === x.target.id)), back = i.type === 'interest' ? 'interests' : 'projects';
   $('#page').innerHTML = `<div class="project-page"><div class="crumb"><button class="quiet" data-nav="${back}">${i.type === 'interest' ? 'Interests' : 'Projects'}</button><span>/</span><span>${esc(i.title)}</span></div><header class="project-header"><div class="row between"><span class="eyebrow">${esc(regionOf(i).name)} / ${esc(i.type)}</span><div class="row"><button data-locate="${esc(i.id)}">View on map</button><button data-edit="${esc(i.id)}">Edit details</button></div></div><h1 class="project-title">${esc(i.title)}</h1><div class="row">${chip(i.status)}<span class="tiny muted">Updated ${esc(i.updatedAt.slice(0, 10))}</span></div></header>`
-    + `<div class="project-columns"><div class="project-body"><section class="project-section"><div class="row between section-head"><h2>Overview</h2><button class="quiet" data-edit="${esc(i.id)}">Edit</button></div><textarea class="inline-body" data-inline-item="${esc(i.id)}" data-field="description" placeholder="Write an overview…" aria-label="Project overview">${esc(i.description)}</textarea></section>`
+    + `<div class="project-columns"><div class="project-body"><section class="project-section"><div class="row between section-head"><h2>Context & overview</h2><button class="quiet" data-edit="${esc(i.id)}">Edit</button></div><textarea class="inline-body" data-inline-item="${esc(i.id)}" data-field="description" placeholder="What's this about? Why does it matter? Where are we now? Add useful background here…" aria-label="Project context">${esc(i.description)}</textarea></section>`
     + `<section class="project-section"><div class="row between section-head"><h2>Notes <span class="muted tiny">${notes.length}</span></h2><button class="primary" data-note-new="${esc(i.id)}">+ New note</button></div>${notes.map(n => `<div class="project-note"><div class="row between"><input class="inline-title" data-inline-note="${esc(n.id)}" data-field="title" aria-label="Note title" value="${esc(n.title)}"><button class="quiet" data-note-edit="${esc(n.id)}" aria-label="Edit note">⋯</button></div><textarea class="inline-body" data-inline-note="${esc(n.id)}" data-field="body" aria-label="Note body">${esc(n.body)}</textarea><div class="tiny muted" style="margin-top:8px">${esc(String(n.updatedAt || n.createdAt || '').slice(0, 10))}</div></div>`).join('') || '<div class="empty">No notes yet. Use this space for research, rough thoughts and plans.</div>'}</section>`
     + `<section class="project-section"><div class="row between section-head"><h2>Decisions & updates</h2><button data-event-new="${esc(i.id)}">+ Add update</button></div>${events.map(e => `<div class="project-note"><div class="tiny muted">${esc(e.date)} · ${esc(e.kind)}</div><div class="row between"><h3>${esc(e.title)}</h3><button class="quiet" data-event-edit="${esc(e.id)}">Edit</button></div><p class="project-text">${esc(e.body)}</p></div>`).join('') || '<div class="empty">No updates recorded.</div>'}</section></div>`
-    + `<aside class="project-meta"><div class="stack"><h3>Next direction</h3><textarea class="inline-body" data-inline-item="${esc(i.id)}" data-field="next" placeholder="What comes next?" aria-label="Next direction">${esc(i.next)}</textarea><button class="quiet" data-edit="${esc(i.id)}">Edit next direction</button></div><div class="stack"><div class="row between"><h3>Resources</h3><button class="quiet tiny" data-edit="${esc(i.id)}">Edit</button></div><div class="linkslist">${linkList(i.links) || '<span class="tiny muted">No links yet</span>'}</div></div><div class="stack"><h3>Connected entries</h3><div class="linkslist">${related.map(x => `<button data-open="${esc(x.id)}">↗ ${esc(x.title)}</button>`).join('') + extraLinked.map(x => `<button data-locate="${esc(x.target.id)}">↗ ${esc(x.target.title)}${x.label ? ' · '+esc(x.label) : ''}</button>`).join('') || '<span class="tiny muted">No connections yet</span>'}</div><button class="quiet" data-locate="${esc(i.id)}">Manage connections on map</button></div></aside></div></div>`;
+    + `<aside class="project-meta"><div class="stack"><h3>Next direction</h3><textarea class="inline-body" data-inline-item="${esc(i.id)}" data-field="next" placeholder="What comes next?" aria-label="Next direction">${esc(i.next)}</textarea><button class="quiet" data-edit="${esc(i.id)}">Edit next direction</button></div><div class="stack"><div class="row between"><h3>Resources & chats</h3><button class="quiet tiny" data-edit="${esc(i.id)}">Edit</button></div><div class="linkslist">${linkList(i.links) || '<span class="tiny muted">Add useful links, including ChatGPT conversation share links, in Edit details.</span>'}</div></div><div class="stack"><h3>Connected entries</h3><div class="linkslist">${related.map(x => `<button data-open="${esc(x.id)}">↗ ${esc(x.title)}</button>`).join('') + extraLinked.map(x => `<button data-locate="${esc(x.target.id)}">↗ ${esc(x.target.title)}${x.label ? ' · '+esc(x.label) : ''}</button>`).join('') || '<span class="tiny muted">No connections yet</span>'}</div><button class="quiet" data-locate="${esc(i.id)}">Manage connections on map</button></div></aside></div></div>`;
+}
+
+/* A quiet landing zone for uncategorised material. All changes are explicit. */
+function renderInbox() {
+  const notes = looseNotes().sort(byNewest('updatedAt')), entries = looseItems(), books = looseBooks();
+  const bookTopics = [...new Set([...BOOK_TOPICS, ...data.library.map(b => b.category).filter(c => c && !/^(uncategoris[ez]d)$/i.test(c))])];
+  const options = data.items.map(i => `<option value="${esc(i.id)}">${esc(i.title)}</option>`).join('');
+  const areas = REGIONS.filter(r => !/^(uncategoris[ez]d|inbox|general)$/i.test(r.name));
+  $('#page').innerHTML = head('Inbox', 'Capture first. Sort when ready. Nothing is moved automatically.', '<button class="primary" data-inbox-focus>+ Capture</button>')
+    + `<form id="inboxCapture" class="panel stack" style="margin-bottom:18px"><label for="inboxThought" class="kicker">Clear your mind</label><textarea id="inboxThought" name="thought" rows="3" placeholder="An idea, reminder, concern, or research thought…" required></textarea><div class="row between"><span class="tiny muted">Saved privately on your Mac.</span><button class="primary" type="submit">Save thought</button></div></form>`
+    + `<section class="panel stack"><div class="row between"><h2>Unsorted notes · ${notes.length}</h2><button class="quiet" data-nav="notes">Notebook →</button></div>`
+    + (notes.length ? notes.map(n => `<div class="inbox-row"><div class="inbox-main"><strong>${esc(n.title || n.body.slice(0,80) || 'Untitled')}</strong><p class="muted tiny">${esc(n.body.slice(0,160))}</p></div><div class="row"><select data-inbox-note="${esc(n.id)}" aria-label="Connect note to project"><option value="">Connect to a project…</option>${options}</select><button data-note-edit="${esc(n.id)}">Edit</button></div></div>`).join('') : '<p class="muted">No unsorted notes.</p>')
+    + `</section><section class="panel stack" style="margin-top:18px"><h2>Entries needing an area · ${entries.length}</h2>`
+    + (entries.length ? entries.map(i => `<div class="inbox-row"><div class="inbox-main"><strong>${esc(i.title)}</strong><p class="muted tiny">${esc(i.type)} · ${esc(i.status)}</p></div><div class="row"><select data-inbox-area="${esc(i.id)}" aria-label="Choose area for ${esc(i.title)}"><option value="">Choose area…</option>${areas.map(r => `<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('')}</select><button data-open="${esc(i.id)}">Open</button></div></div>`).join('') : '<p class="muted">Everything has an area.</p>')
+    + `</section><section class="panel stack" style="margin-top:18px"><div class="row between"><h2>Books needing a subject · ${books.length}</h2><button class="quiet" data-nav="library">Library →</button></div>`
+    + (books.length ? books.map(b => `<div class="inbox-row"><div class="inbox-main"><strong>${esc(b.title)}</strong><p class="muted tiny">${esc(b.author || 'Unknown author')}</p></div><div class="row"><select data-inbox-book="${esc(b.id)}" aria-label="Choose book subject"><option value="">Choose subject…</option>${bookTopics.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('')}</select><button data-book-topic="${esc(b.id)}">Custom</button></div></div>`).join('') : '<p class="muted">All your books have a subject.</p>') + '</section>';
+  $('#inboxCapture').onsubmit = e => {
+    e.preventDefault();
+    const thought = String(new FormData(e.target).get('thought') || '').trim();
+    if (thought) captureNote(thought);
+  };
 }
 
 function renderNotes() {
@@ -995,7 +1036,7 @@ function renderLibrary() {
     groups.get(cat).push(n);
   }
   $('#page').innerHTML = head('Your library', 'Organise books by subject and see what you are reading.', '<button class="primary" data-extra-new="library">+ Add book</button>')
-    + (data.library.length ? [...groups].sort((a, b) => a[0].localeCompare(b[0])).map(([cat, list]) => `<section class="topic"><h3>${esc(cat)} <span class="tiny muted">${list.length}</span></h3><div class="extra-list">${list.map(n => `<article class="extra-row"><div><h3>${esc(n.title)}</h3><p class="muted">${esc(n.author || '')} · ${esc(n.status || 'To read')}</p><p>${esc(n.body || '')}</p></div><div class="row"><button data-book-topic="${esc(n.id)}">Topic</button><button data-locate="book:${esc(n.id)}">Map</button><button data-extra-edit="library:${esc(n.id)}">Edit</button></div></article>`).join('')}</div></section>`).join('') : '<div class="empty">Your books will appear here.</div>');
+    + (data.library.length ? [...groups].sort((a, b) => a[0].localeCompare(b[0])).map(([cat, list]) => /^(uncategoris[ez]d)$/i.test(cat) ? `<section class="topic"><div class="row between"><h3>Needs a subject <span class="tiny muted">${list.length}</span></h3><button class="primary" data-nav="inbox">Organise books →</button></div><p class="muted tiny">Your unsorted books are kept safe in the Inbox instead of crowding your library.</p></section>` : `<section class="topic"><h3>${esc(cat)} <span class="tiny muted">${list.length}</span></h3><div class="extra-list">${list.map(n => `<article class="extra-row"><div><h3>${esc(n.title)}</h3><p class="muted">${esc(n.author || '')} · ${esc(n.status || 'To read')}</p><p>${esc(n.body || '')}</p></div><div class="row"><button data-book-topic="${esc(n.id)}">Topic</button><button data-locate="book:${esc(n.id)}">Map</button><button data-extra-edit="library:${esc(n.id)}">Edit</button></div></article>`).join('')}</div></section>`).join('') : '<div class="empty">Your books will appear here.</div>');
 }
 function editBookTopic(id) {
   const book = data.library.find(x => x.id === id);
@@ -1007,9 +1048,22 @@ function editBookTopic(id) {
   });
 }
 
+const MEDIA_GENRES = ['Comedy', 'Drama', 'Crime & thriller', 'Science fiction & fantasy', 'Superheroes & action', 'Animation', 'Historical & period', 'Horror & suspense', 'Documentary & sport'];
+let mediaStatus = 'All';
 function renderMedia() {
-  $('#page').innerHTML = head('Your watchlist', 'Shows you have watched and where to pick up again.', '<button class="primary" data-media-new>+ Add show</button>')
-    + `<div class="extra-list">${data.media.map(n => `<article class="extra-row"><div><h3>${esc(n.title)}</h3><p class="muted">${esc(n.status)}</p><p>${esc(n.body || '')}</p></div><button data-media-edit="${esc(n.id)}">Edit</button></article>`).join('')}</div>`;
+  const all = data.media, shown = all.filter(n => mediaStatus === 'All' || n.status === mediaStatus), groups = new Map();
+  for (const n of shown) {
+    const category = String(n.category || 'Needs a genre').trim() || 'Needs a genre';
+    if (!groups.has(category)) groups.set(category, []);
+    groups.get(category).push(n);
+  }
+  const genres = [...new Set([...MEDIA_GENRES, ...all.map(n => n.category || 'Needs a genre')])];
+  const continueCount = all.filter(n => n.status === 'Continue').length;
+  $('#page').innerHTML = head('Your TV library', 'Browse by genre without losing what you have watched or where to continue.', '<button class="primary" data-media-new>+ Add show</button>')
+    + `<div class="filters"><button data-media-status="All" class="${mediaStatus === 'All' ? 'selected' : ''}">All · ${all.length}</button><button data-media-status="Continue" class="${mediaStatus === 'Continue' ? 'selected' : ''}">Continue · ${continueCount}</button><button data-media-status="Watched" class="${mediaStatus === 'Watched' ? 'selected' : ''}">Watched</button></div>`
+    + [...groups].sort(([a], [b]) => a === 'Needs a genre' ? 1 : b === 'Needs a genre' ? -1 : a.localeCompare(b))
+      .map(([category, entries]) => `<section class="topic"><h3>${esc(category)} <span class="tiny muted">${entries.length}</span></h3><div class="extra-list">${entries.map(n => `<article class="extra-row"><div><h3>${esc(n.title)}</h3><p class="muted">${esc(n.status)}${n.body ? ' · ' + esc(n.body) : ''}</p></div><div class="row"><select data-media-genre="${esc(n.id)}" aria-label="Genre for ${esc(n.title)}">${genres.map(g => `<option value="${esc(g)}" ${String(n.category || 'Needs a genre') === g ? 'selected' : ''}>${esc(g)}</option>`).join('')}</select><button data-media-edit="${esc(n.id)}">Edit</button></div></article>`).join('')}</div></section>`).join('')
+    + (!shown.length ? '<div class="empty">No shows in this filter.</div>' : '');
 }
 
 function renderChess() {
@@ -1150,7 +1204,7 @@ function removeTopic(id) {
 function editItem(id, type = 'project') {
   const old = itemBy(id),
     i = old || {title: '', type, region: REGIONS.find(r => r.id === (type === 'interest' ? 'life' : 'tech'))?.id || REGIONS[0].id, status: type === 'interest' ? 'Exploring' : 'Idea', description: '', next: '', links: [], related: []};
-  modal(old ? 'Edit entry' : 'Add an entry', `<div class="formgrid">${field('Name', inp('title', i.title, true), true)}${field('Type', sel('type', [['project', 'Project'], ['interest', 'Interest'], ['idea', 'Idea']], i.type))}${field('Area', sel('region', REGIONS.map(r => [r.id, r.name]), i.region))}${field('Status', sel('status', STATUSES.map(s => [s, s]), i.status), true)}${field('Description', area('description', i.description), true)}${field('Next action', area('next', i.next, 2), true)}${field('Links (one per line)', area('links', i.links.join('\n'), 2), true)}${field('Connections (hold Ctrl / Cmd to select multiple)', `<select name="related" multiple size="4">${data.items.filter(x => x.id !== id).map(x => `<option value="${esc(x.id)}" ${i.related.includes(x.id) ? 'selected' : ''}>${esc(x.title)}</option>`).join('')}</select>`, true)}</div>`, f => {
+  modal(old ? 'Edit entry' : 'Add an entry', `<div class="formgrid">${field('Name', inp('title', i.title, true), true)}${field('Type', sel('type', [['project', 'Project'], ['interest', 'Interest'], ['idea', 'Idea']], i.type))}${field('Area', sel('region', REGIONS.map(r => [r.id, r.name]), i.region))}${field('Status', sel('status', STATUSES.map(s => [s, s]), i.status), true)}${field('Description', area('description', i.description), true)}${field('Next action', area('next', i.next, 2), true)}${field('Links & ChatGPT conversations (one URL per line)', area('links', i.links.join('\n'), 2), true)}${field('Connections (hold Ctrl / Cmd to select multiple)', `<select name="related" multiple size="4">${data.items.filter(x => x.id !== id).map(x => `<option value="${esc(x.id)}" ${i.related.includes(x.id) ? 'selected' : ''}>${esc(x.title)}</option>`).join('')}</select>`, true)}</div>`, f => {
     const title = String(f.get('title')).trim();
     if (!title) throw Error('Name cannot be empty.');
     const next = {...old, id: old?.id || uid(), title, type: f.get('type'), region: f.get('region'), status: f.get('status'), description: String(f.get('description')), next: String(f.get('next')), links: String(f.get('links')).split('\n').map(s => s.trim()).filter(Boolean), related: f.getAll('related'), createdAt: old?.createdAt || today(), updatedAt: today()};
@@ -1247,10 +1301,10 @@ function editExtra(k, id) {
 
 function editMedia(id) {
   const n = data.media.find(x => x.id === id) || {};
-  modal('TV & media', `<div class="stack">${field('Title', inp('title', n.title || '', true))}${field('Status', sel('status', ['Watched', 'Continue', 'To watch', 'Finished', 'Paused'].map(x => [x, x]), n.status || 'To watch'))}${field('Season / notes', area('body', n.body || '', 4))}</div>`, f => {
+  modal('TV & media', `<div class="stack">${field('Title', inp('title', n.title || '', true))}${field('Status', sel('status', ['Watched', 'Continue', 'To watch', 'Finished', 'Paused'].map(x => [x, x]), n.status || 'To watch'))}${field('Genre', sel('category', [...new Set([...MEDIA_GENRES, ...data.media.map(x => x.category).filter(Boolean), 'Needs a genre'])].map(x => [x, x]), n.category || 'Needs a genre'))}${field('Season / notes', area('body', n.body || '', 4))}}</div>`, f => {
     const title = String(f.get('title')).trim();
     if (!title) throw Error('Title required');
-    const entry = {...n, id: n.id || uid(), title, status: String(f.get('status')), body: String(f.get('body') || '')};
+    const entry = {...n, id: n.id || uid(), title, status: String(f.get('status')), category: String(f.get('category') || 'Needs a genre'), body: String(f.get('body') || '')};
     if (id) data.media[data.media.indexOf(n)] = entry;
     else data.media.push(entry);
     save();
@@ -1260,14 +1314,47 @@ function editMedia(id) {
 /* ---------- Local data: export, import, GitHub listing ---------- */
 const UPDATE_HINT = 'Export a local JSON backup before making changes. Preserve existing IDs and unrelated records. Never commit or upload workspace data.';
 function downloadJSON() {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2) + '\n'], {type: 'application/json'}));
+  const payload = JSON.stringify(data, null, 2) + '\n';
+  if (window.webkit?.messageHandlers?.atlasExport) {
+    window.webkit.messageHandlers.atlasExport.postMessage(payload);
+    return;
+  }
+  const url = URL.createObjectURL(new Blob([payload], {type: 'application/json'}));
   const a = document.createElement('a');
   a.href = url;
   a.download = 'atlas-data.json';
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-  toast('JSON export created.');
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  toast('Export requested — check your browser downloads.');
 }
+window.atlasExportFinished = saved => {
+  toast(saved ? 'Workspace saved to the selected file.' : 'Export cancelled or could not be saved.');
+};
+window.atlasImportData = async text => {
+  try {
+    const next = validate(JSON.parse(text));
+    if (!confirm(`Replace local workspace with ${next.items.length} entries and ${next.notes.length} notes? Keep a backup of your current data.`)) return false;
+    const old = data;
+    data = next;
+    readFailed = false;
+    storageOK = true;
+    selected = data.items[0]?.id || '';
+    data.updatedAt = now();
+    const saved = await persist(true);
+    if (!saved) {
+      data = old;
+      render();
+      toast('Import could not be saved. Previous data is still available.');
+      return false;
+    }
+    render();
+    toast('Workspace imported and saved.');
+    return true;
+  } catch (err) {
+    toast('Import failed: ' + err.message);
+    return false;
+  }
+};
 async function importJSON(e) {
   const file = e.target.files[0];
   if (!file) return;
@@ -1450,6 +1537,7 @@ $('#content').addEventListener('click', e => {
   if (paper && el.tagName === 'BUTTON' && (d.paperColor || 'paperAdd' in d || 'paperRemove' in d || 'paperDelete' in d)) return stickyButton(el, paper);
   if (el.tagName === 'A') e.preventDefault();
   if (d.nav) go(d.nav);
+  else if ('inboxFocus' in d) $('#inboxThought')?.focus();
   else if (d.mapNode) selectMapNode(d.mapNode);
   else if (d.mapKind) {
     mapKinds.has(d.mapKind) ? mapKinds.delete(d.mapKind) : mapKinds.add(d.mapKind);
@@ -1500,6 +1588,7 @@ $('#content').addEventListener('click', e => {
   else if (d.bookTopic) editBookTopic(d.bookTopic);
   else if ('mediaNew' in d) editMedia();
   else if (d.mediaEdit) editMedia(d.mediaEdit);
+  else if (d.mediaStatus) { mediaStatus = d.mediaStatus; renderMedia(); }
   else if ('clearSearch' in d) { query = ''; render(); }
   else if (d.zoom) {
     if (d.zoom === 'reset') { mapZoom = 1; mapPan = {x: 0, y: 0}; }
@@ -1513,7 +1602,10 @@ $('#content').addEventListener('click', e => {
   }
   else if (el.id === 'editDirection') editDirection();
   else if (el.id === 'exportData') downloadJSON();
-  else if (el.id === 'importData') $('#fileInput').click();
+  else if (el.id === 'importData') {
+    if (window.webkit?.messageHandlers?.atlasImport) window.webkit.messageHandlers.atlasImport.postMessage('open');
+    else $('#fileInput').click();
+  }
   else if (el.id === 'repoSync') syncRepos();
   else if (el.id === 'copyPrompt') {
     if (navigator.clipboard?.writeText) navigator.clipboard.writeText(UPDATE_HINT).then(() => toast('Instructions copied.')).catch(() => prompt('Copy these instructions:', UPDATE_HINT));
@@ -1571,6 +1663,10 @@ $('#content').addEventListener('input', e => {
 });
 $('#content').addEventListener('change', e => {
   const el = e.target, d = el.dataset;
+  if (d.inboxNote) { const n = data.notes.find(x => x.id === d.inboxNote); if (n && itemBy(el.value)) { n.itemId = el.value; n.updatedAt = now(); save(); toast('Note organised.'); } return; }
+  if (d.inboxArea) { const i = itemBy(d.inboxArea); if (i && REGIONS.some(r => r.id === el.value)) { i.region = el.value; i.updatedAt = now(); save(); toast('Entry organised.'); } return; }
+  if (d.mediaGenre) { const n = data.media.find(x => x.id === d.mediaGenre); if (n && el.value && el.value.length <= 80) { n.category = el.value; save(); toast('Genre updated.'); } return; }
+  if (d.inboxBook) { const b = data.library.find(x => x.id === d.inboxBook); if (b && el.value && el.value.length <= 80) { b.category = el.value; save(); toast('Book organised.'); } return; }
   if (d.homePart) { data.settings.home[d.homePart] = el.checked; return persist(); }
   if (d.checkDone) {
     const c = data.checkups.find(x => x.id === d.checkDone);
