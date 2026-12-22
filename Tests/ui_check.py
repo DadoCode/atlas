@@ -86,6 +86,8 @@ async def flows(page):
     await check('cross-kind unlink preserves book', "data.library.some(b => b.id === 'b-1') && !data.connections.some(c => c.a === 'p-site' && c.b === 'book:b-1')")
     # Book topics accept user-defined values while keeping existing book metadata.
     await page.evaluate("go('library')")
+    await check("books start collapsed", "document.querySelector('.topic-collapse')?.open === false")
+    await page.locator('details:has([data-book-topic="b-1"]) > summary').click()
     await page.click('[data-book-topic="b-1"]')
     await page.fill('#editor input[name=topic]', 'Environmental history')
     await page.click('#editor button[type=submit]')
@@ -94,6 +96,7 @@ async def flows(page):
     # TV genres are editable without changing playback progress or existing IDs.
     await page.evaluate("go('media')")
     await check('uncategorised TV remains accessible', "!!document.querySelector('[data-media-genre=\\\"m-1\\\"]')")
+    await page.locator('details:has([data-media-genre="m-1"]) > summary').click()
     await page.select_option('[data-media-genre="m-1"]', 'Comedy')
     await check('genre saved', "data.media.find(m => m.id === 'm-1').category === 'Comedy' && data.media.find(m => m.id === 'm-1').body === 'S2 E4'")
     await page.click('[data-media-status="Continue"]')
