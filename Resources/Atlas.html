@@ -113,6 +113,13 @@ h1,h2,h3{margin:0;font-weight:600}
 .extra-row{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:14px 0;border-bottom:1px solid var(--line)}
 .extra-row h3{font-size:15px;margin:0 0 3px}.extra-row p{margin:2px 0}
 .extra-row a{color:var(--muted);text-decoration:none;white-space:nowrap}
+.space-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(235px,1fr));gap:14px;margin:18px 0}
+.space-card{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:8px;min-height:148px;padding:20px;border:1px solid var(--line);border-top:4px solid var(--space-accent);border-radius:14px;background:var(--panel, var(--surface));cursor:pointer}
+.space-card:hover{border-color:var(--space-accent);transform:translateY(-1px)}
+.space-name{font:400 24px var(--serif)}
+.space-arrow{margin-top:auto;font-size:12px;color:var(--muted)}
+.space-workspace{display:grid;gap:16px}
+.space-workspace>.panel h2{font:400 23px var(--serif);margin:0 0 12px}
 .topic{margin:0 0 26px}.topic h3{font:400 22px var(--serif);margin:0 0 4px}
 .topic-collapse{margin:0;border-bottom:1px solid var(--line)}
 .topic-collapse>summary{list-style:none;display:flex;align-items:center;gap:10px;padding:15px 0;cursor:pointer;user-select:none}
@@ -507,7 +514,7 @@ const relatedOf = i => [...new Set([...i.related, ...data.items.filter(x => x.re
 // Six sections in the top menu, each holding one or more pages. Settings sits behind the gear button.
 const SECTIONS = [
   ['home', 'Home', ['home']],
-  ['projects', 'Projects', ['projects', 'direction']],
+  ['projects', 'Spaces', ['spaces', 'projects', 'direction']],
   ['notes', 'Notes', ['inbox', 'notes', 'sticky']],
   ['collections', 'Collections', ['library', 'media', 'bookmarks', 'interests']],
   ['map', 'Map', ['map']],
@@ -515,14 +522,14 @@ const SECTIONS = [
   ['settings', 'Settings', ['appearance', 'sync', 'chess']]
 ];
 const PAGE_LABELS = {
-  home: 'Home', projects: 'Projects', direction: 'Direction', inbox: 'Inbox', notes: 'Notebook', sticky: 'Sticky notes',
+  home: 'Home', spaces: 'Spaces', projects: 'All projects', direction: 'Direction', inbox: 'Inbox', notes: 'Notebook', sticky: 'Sticky notes',
   library: 'Books', media: 'TV & media', bookmarks: 'Bookmarks', interests: 'Interests', map: 'Map', mail: 'Mail',
-  appearance: 'Appearance', sync: 'Local data & backups', chess: 'Chess.com', detail: 'Project'
+  appearance: 'Appearance', sync: 'Local data & backups', chess: 'Chess.com', detail: 'Project', space: 'Space'
 };
 const PAGE_IDS = SECTIONS.flatMap(s => s[2]);
-const sectionOf = p => p === 'detail' ? (itemBy(selected)?.type === 'interest' ? 'collections' : 'projects') : (SECTIONS.find(s => s[2].includes(p)) || SECTIONS[0])[0];
+const sectionOf = p => p === 'space' ? 'projects' : p === 'detail' ? (itemBy(selected)?.type === 'interest' ? 'collections' : 'projects') : (SECTIONS.find(s => s[2].includes(p)) || SECTIONS[0])[0];
 
-let page = 'home', selected = '', filter = 'All', query = '', modalReturn = null, projectSearch = '', projectRegion = 'All';
+let page = 'home', selected = '', filter = 'All', query = '', modalReturn = null, projectSearch = '', projectRegion = 'All', spaceRegion = '';
 
 function go(p) {
   page = p;
@@ -539,6 +546,8 @@ function showItem(id) {
 const PAGES = {
   home: renderHome,
   map: renderMap,
+  spaces: renderSpaces,
+  space: renderSpace,
   projects: () => renderItems('project'),
   interests: () => renderItems('interest'),
   notes: renderNotes,
@@ -943,6 +952,31 @@ function bindMapGestures() {
   });
 }
 
+/* Spaces use the existing user-defined areas. No migration or duplicate project data. */
+function renderSpaces() {
+  const areas = REGIONS.map(r => {
+    const projects = data.items.filter(i => i.region === r.id && i.type !== 'interest');
+    const linkedNotes = data.notes.filter(n => projects.some(p => p.id === n.itemId)).length;
+    return `<button class="space-card" data-space-open="${esc(r.id)}" style="--space-accent:${esc(r.color || '#74828b')}"><span class="space-name">${esc(r.name)}</span><span class="muted tiny">${projects.length} project${projects.length === 1 ? '' : 's'} · ${linkedNotes} note${linkedNotes === 1 ? '' : 's'}</span><span class="space-arrow">Open space →</span></button>`;
+  });
+  $('#page').innerHTML = head('Your spaces', 'Everything belonging to one area, together.', '<button data-topic-add>+ New space</button>')
+    + `<div class="space-grid">${areas.join('')}</div>`
+    + '<p class="muted tiny">Spaces use your existing areas. Renaming a space keeps its projects and notes connected.</p>';
+}
+function renderSpace() {
+  const region = REGIONS.find(r => r.id === spaceRegion);
+  if (!region) return go('spaces');
+  const entries = data.items.filter(i => i.region === region.id && i.type !== 'interest');
+  const notes = data.notes.filter(n => entries.some(i => i.id === n.itemId)).sort(byNewest('updatedAt'));
+  const interests = data.items.filter(i => i.region === region.id && i.type === 'interest');
+  const linkedIds = new Set(entries.map(i => i.id));
+  $('#page').innerHTML = `<div class="crumb"><button data-nav="spaces">Spaces</button><span>/</span><span>${esc(region.name)}</span></div>`
+    + head(esc(region.name), `${entries.length} projects · ${notes.length} connected notes`, `<button data-topic-rename="${esc(region.id)}">Rename space</button> <button class="primary" data-space-new="${esc(region.id)}">+ Project</button>`)
+    + `<div class="space-workspace"><section class="panel"><h2>Projects</h2><div class="project-list">${entries.map(i => `<button class="project-row" data-open="${esc(i.id)}"><div class="project-main"><strong>${esc(i.title)}</strong><span class="tiny muted">${esc(i.type)} · ${esc(i.status)}</span></div><div class="project-next">${esc(i.next || 'Open to add context, notes and next steps')}</div><span class="tiny muted">Open →</span></button>`).join('') || '<p class="muted">No projects here yet.</p>'}</div></section>`
+    + `<section class="panel"><h2>Linked notes</h2><div class="extra-list">${notes.map(n => `<div class="extra-row"><div><strong>${esc(n.title || 'Untitled note')}</strong><p class="muted tiny">${esc(itemBy(n.itemId)?.title || '')}</p></div><button data-open="${esc(n.itemId)}">Open project</button></div>`).join('') || '<p class="muted">Notes connected to projects in this space will appear here.</p>'}</div></section>`
+    + `<section class="panel"><h2>Interests</h2><div class="extra-list">${interests.map(i => `<div class="extra-row"><strong>${esc(i.title)}</strong><button data-open="${esc(i.id)}">Open</button></div>`).join('') || '<p class="muted">No interests in this space.</p>'}</div></section></div>`;
+}
+
 function renderItems(type) {
   const all = data.items.filter(i => type === 'project' ? i.type !== 'interest' : i.type === 'interest'),
     items = all.filter(i => (filter === 'All' || i.status === filter) && (type !== 'project' || projectRegion === 'All' || i.region === projectRegion)
@@ -1222,9 +1256,9 @@ function removeTopic(id) {
   save();
 }
 
-function editItem(id, type = 'project') {
+function editItem(id, type = 'project', startingRegion = '') {
   const old = itemBy(id),
-    i = old || {title: '', type, region: REGIONS.find(r => r.id === (type === 'interest' ? 'life' : 'tech'))?.id || REGIONS[0].id, status: type === 'interest' ? 'Exploring' : 'Idea', description: '', next: '', links: [], related: []};
+    i = old || {title: '', type, region: REGIONS.find(r => r.id === startingRegion)?.id || REGIONS.find(r => r.id === (type === 'interest' ? 'life' : 'tech'))?.id || REGIONS[0].id, status: type === 'interest' ? 'Exploring' : 'Idea', description: '', next: '', links: [], related: []};
   modal(old ? 'Edit entry' : 'Add an entry', `<div class="formgrid">${field('Name', inp('title', i.title, true), true)}${field('Type', sel('type', [['project', 'Project'], ['interest', 'Interest'], ['idea', 'Idea']], i.type))}${field('Area', sel('region', REGIONS.map(r => [r.id, r.name]), i.region))}${field('Status', sel('status', STATUSES.map(s => [s, s]), i.status), true)}${field('Description', area('description', i.description), true)}${field('Next action', area('next', i.next, 2), true)}${field('Links & ChatGPT conversations (one URL per line)', area('links', i.links.join('\n'), 2), true)}${field('Connections (hold Ctrl / Cmd to select multiple)', `<select name="related" multiple size="4">${data.items.filter(x => x.id !== id).map(x => `<option value="${esc(x.id)}" ${i.related.includes(x.id) ? 'selected' : ''}>${esc(x.title)}</option>`).join('')}</select>`, true)}</div>`, f => {
     const title = String(f.get('title')).trim();
     if (!title) throw Error('Name cannot be empty.');
@@ -1558,6 +1592,8 @@ $('#content').addEventListener('click', e => {
   if (paper && el.tagName === 'BUTTON' && (d.paperColor || 'paperAdd' in d || 'paperRemove' in d || 'paperDelete' in d)) return stickyButton(el, paper);
   if (el.tagName === 'A') e.preventDefault();
   if (d.nav) go(d.nav);
+  else if (d.spaceOpen) { spaceRegion = d.spaceOpen; go('space'); }
+  else if (d.spaceNew) editItem(null, 'project', d.spaceNew);
   else if ('inboxFocus' in d) $('#inboxThought')?.focus();
   else if (d.mapNode) selectMapNode(d.mapNode);
   else if (d.mapKind) {

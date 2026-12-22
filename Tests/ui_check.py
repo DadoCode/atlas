@@ -50,6 +50,14 @@ async def flows(page):
     if await crumb.count():
         await crumb.click()
         await check('breadcrumb returns to projects', "page === 'projects'")
+    # Existing areas act as navigable Spaces without duplicating records.
+    await page.evaluate("go('spaces')")
+    await check('space cards reuse existing areas', "document.querySelectorAll('[data-space-open]').length === REGIONS.length")
+    await page.click('[data-space-open="tech"]')
+    await check('space lists matching projects', "page === 'space' && !!document.querySelector('[data-open=\\\"p-site\\\"]')")
+    await check('space can create project in same area', "!!document.querySelector('[data-space-new=\\\"tech\\\"]')")
+    await page.locator('.crumb [data-nav="spaces"]').click()
+    await check('space breadcrumb returns', "page === 'spaces'")
     # Projects use compact, searchable rows, preserving status and next action.
     await page.evaluate("go('projects')")
     await check('dense project rows visible', "!!document.querySelector('.project-row[data-open=\"p-site\"]')")
