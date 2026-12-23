@@ -166,6 +166,21 @@ h1,h2,h3{margin:0;font-weight:600}
 #mailConnectForm input{width:100%}
 .project-title-edit{display:block;width:100%;height:auto;min-height:52px;padding:3px 0;border:0;border-bottom:1px solid transparent;border-radius:0;background:transparent;color:var(--ink);outline-offset:4px}
 .project-title-edit:focus{border-bottom-color:var(--focus);outline:none}
+
+.task-row{display:flex;align-items:center;gap:12px;padding:12px 6px;border-bottom:1px solid var(--line);min-width:0}
+.task-row input[type="checkbox"]{flex:none;width:17px;height:17px}
+.task-row select{max-width:128px;min-width:94px;font-size:12px}
+.task-title{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;flex:1;min-width:0;background:none;border:0;color:var(--ink);padding:0;cursor:pointer}
+.task-title strong{font-weight:600;word-break:break-word}
+.task-complete .task-title strong{text-decoration:line-through;color:var(--muted)}
+.task-board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.task-column{background:var(--surface-2);padding:12px;border-radius:12px;min-width:0}
+.task-column>h3{font:400 19px var(--serif);margin:0 0 10px}
+.task-column .task-row{display:flex;flex-wrap:wrap;background:var(--surface);padding:10px;border:1px solid var(--line);border-radius:8px;margin:8px 0}
+@media(max-width:800px){.task-board{grid-template-columns:1fr}}
+
+.task-starter{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0 12px}
+.task-starter select{max-width:190px}
 /* Project page */
 .project-page{max-width:1180px}
 .crumb{display:flex;gap:8px;align-items:center;color:var(--muted);margin-bottom:12px}
@@ -421,6 +436,19 @@ function validate(d) {
   d.direction = d.direction && typeof d.direction === 'object'
     ? {summary: String(d.direction.summary || ''), next: String(d.direction.next || ''), updatedAt: String(d.direction.updatedAt || today())}
     : {summary: '', next: '', updatedAt: today()};
+  d.tasks = Array.isArray(d.tasks) ? d.tasks : [];
+  const taskIDs = new Set();
+  for (const t of d.tasks) {
+    if (!t || typeof t.id !== 'string' || !t.id || taskIDs.has(t.id) || typeof t.title !== 'string') throw Error('Invalid or duplicate task.');
+    taskIDs.add(t.id);
+    t.title = t.title.trim().slice(0,300);
+    t.itemId = String(t.itemId || '');
+    t.status = ['To do','In progress','Done'].includes(t.status) ? t.status : 'To do';
+    t.priority = ['Low','Normal','High'].includes(t.priority) ? t.priority : 'Normal';
+    t.due = /^\d{4}-\d{2}-\d{2}$/.test(t.due || '') ? t.due : '';
+    t.createdAt = String(t.createdAt || now());
+    t.updatedAt = String(t.updatedAt || t.createdAt);
+  }
   d.stickies = Array.isArray(d.stickies) ? d.stickies : [];
   const stickyIds = new Set();
   for (const n of d.stickies) {
@@ -455,7 +483,7 @@ function validate(d) {
     githubUser: String(s.githubUser || ''),
     quickLinks: Array.isArray(s.quickLinks) ? s.quickLinks.filter(x => x && typeof x.name === 'string' && typeof x.url === 'string').map(x => ({id: String(x.id || uid()), name: x.name, url: x.url})) : [...QUICK_DEFAULTS.map(([name, url]) => ({id: uid(), name, url})), ...d.bookmarks.filter(x => x.pin && safeLink(x.url)).map(x => ({id: uid(), name: x.title, url: x.url}))],
     mail: Array.isArray(s.mail) ? s.mail.filter(m => m && typeof m.name === 'string').map(m => ({id: String(m.id || uid()), name: m.name, url: String(m.url || '')})) : DEFAULT_MAIL.map(m => ({...m, id: uid()})),
-    home: {mail: true, projects: true, todo: true, links: true, checkups: true, ...(s.home && typeof s.home === 'object' ? s.home : {})}
+    home: {mail: true, projects: true, todo: true, links: true, checkups: true, tasks: true, recent: true, ...(s.home && typeof s.home === 'object' ? s.home : {})}
   };
   // Unrelated records are retained in place; only malformed connection metadata is skipped.
   d.connections = Array.isArray(d.connections) ? d.connections.filter(c => c && typeof c.a === 'string' && typeof c.b === 'string' && c.a !== c.b)
@@ -547,7 +575,7 @@ const relatedOf = i => [...new Set([...i.related, ...data.items.filter(x => x.re
 // Six sections in the top menu, each holding one or more pages. Settings sits behind the gear button.
 const SECTIONS = [
   ['home', 'Home', ['home']],
-  ['projects', 'Spaces', ['spaces', 'projects', 'direction']],
+  ['projects', 'Spaces', ['spaces', 'projects', 'tasks', 'direction']],
   ['notes', 'Notes', ['inbox', 'notes', 'sticky']],
   ['collections', 'Collections', ['library', 'media', 'bookmarks', 'interests']],
   ['map', 'Map', ['map']],
@@ -555,7 +583,7 @@ const SECTIONS = [
   ['settings', 'Settings', ['appearance', 'sync', 'chess']]
 ];
 const PAGE_LABELS = {
-  home: 'Home', spaces: 'Spaces', projects: 'All projects', direction: 'Direction', inbox: 'Inbox', notes: 'Notebook', sticky: 'Sticky notes',
+  home: 'Home', spaces: 'Spaces', projects: 'All projects', tasks: 'My tasks', direction: 'Direction', inbox: 'Inbox', notes: 'Notebook', sticky: 'Sticky notes',
   library: 'Books', media: 'TV & media', bookmarks: 'Bookmarks', interests: 'Interests', map: 'Map', mail: 'Mail',
   appearance: 'Appearance', sync: 'Local data & backups', chess: 'Chess.com', detail: 'Project', space: 'Space'
 };
@@ -582,6 +610,7 @@ const PAGES = {
   spaces: renderSpaces,
   space: renderSpace,
   projects: () => renderItems('project'),
+  tasks: renderTasks,
   interests: () => renderItems('interest'),
   notes: renderNotes,
   inbox: renderInbox,
@@ -686,16 +715,19 @@ let mailTab = 0;
 
 function renderHome() {
   const show = data.settings.home,
-    inProgress = data.items.filter(i => i.type !== 'interest' && ['Active', 'Improving', 'Researching'].includes(i.status))
+    inProgress = data.items.filter(i => i.type !== 'interest' && !i.archived && ['Active', 'Improving', 'Researching'].includes(i.status))
       .map(i => ({i, last: lastActivity(i)})).sort((a, b) => String(b.last.at).slice(0, 10).localeCompare(String(a.last.at).slice(0, 10))),
     lists = stickies().filter(n => !n.archived && n.homePinned),
     openChecks = data.checkups.filter(c => !c.done).sort((a, b) => a.since.localeCompare(b.since)),
     reading = data.library.filter(b => b.status === 'Reading').length,
+    upcomingTasks = data.tasks.filter(taskOpen).sort(taskSort),
+    overdueTasks = upcomingTasks.filter(t=>t.due && t.due < today()).length,
     nextCount = inProgress.filter(x => x.i.next).length,
     accounts = data.settings.mail,
     acct = accounts[Math.min(mailTab, accounts.length - 1)],
     quick = data.settings.quickLinks.map(n => [n.name, n.url]);
   const summary = [
+    upcomingTasks.length ? `${upcomingTasks.length} task${upcomingTasks.length === 1 ? '' : 's'} to do${overdueTasks ? ' · '+overdueTasks+' overdue' : ''}` : '',
     nextCount ? `${nextCount} next action${nextCount > 1 ? 's' : ''}` : '',
     openChecks.length ? `${openChecks.length} thing${openChecks.length > 1 ? 's' : ''} waiting on other people` : '',
     reading ? `${reading} book${reading > 1 ? 's' : ''} in progress` : ''
@@ -712,6 +744,13 @@ function renderHome() {
       : `<div class="empty">Projects marked Active, Improving or Researching show here. <button class="quiet" data-new="project">+ New project</button></div>`)
     + `</section>`;
 
+  const agenda = !show.tasks ? '' : `<section class="card" aria-label="Upcoming tasks"><div class="cardhead"><h2>Upcoming tasks</h2><button class="quiet" data-nav="tasks">My tasks →</button></div>`
+    + (upcomingTasks.length ? upcomingTasks.slice(0, 6).map(taskRow).join('') : '<div class="empty">No open tasks. <button class="quiet" data-task-new="">+ Add one</button></div>')
+    + `<button class="quiet" data-task-new="">+ Add task</button></section>`;
+  const recent = !show.recent ? '' : `<section class="card" aria-label="Recently updated projects"><div class="cardhead"><h2>Recently updated</h2><button class="quiet" data-nav="spaces">Spaces →</button></div>`
+    + data.items.filter(i=>!i.archived).sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt))).slice(0,5).map(i=>
+      `<button class="proj" data-open="${esc(i.id)}"><span class="proj-title">${esc(i.title)}</span><span class="tiny muted">${esc(regionOf(i).name)} · ${esc(i.status)}</span></button>`).join('')
+    + '</section>';
   const todo = !show.todo ? '' : `<section class="card" aria-label="To do"><div class="cardhead"><h2>To do</h2><div class="row"><button class="quiet" data-todo-new>+ New list</button><button class="quiet" data-nav="sticky">All notes →</button></div></div>`
     + (lists.length ? `<div class="todo-grid">${lists.map(n => `<div class="todo" style="--paper:var(--paper-${PAPER[n.color] ? n.color : 'yellow'})" data-paper="${esc(n.id)}"><button class="todo-title" data-find-paper="${esc(n.id)}">${esc(n.title || n.body.split('\n')[0].slice(0, 40) || 'Untitled list')}</button>${n.tasks.map((t, j) => `<label class="${t.done ? 'done' : ''}"><input type="checkbox" data-paper-check="${j}" ${t.done ? 'checked' : ''}><span>${esc(t.text || '…')}</span></label>`).join('')}<div class="todo-add"><input data-todo-add placeholder="+ Add task" aria-label="Add a task to ${esc(n.title || 'this list')}"></div></div>`).join('')}</div>`
       : `<div class="empty">Make a list for each part of your life, such as work, personal and side projects. <button class="quiet" data-todo-new>+ New list</button></div>`)
@@ -728,7 +767,7 @@ function renderHome() {
     + `<form class="addline" id="checkAdd"><input name="what" placeholder="Waiting for…" aria-label="What you’re waiting for" required><input name="who" placeholder="From whom" aria-label="From whom"><input name="tag" placeholder="Tag" aria-label="Tag" list="checkTags"><select name="itemId" aria-label="Related project"><option value="">No project</option>${data.items.filter(i => i.type !== "interest").map(i => `<option value="${esc(i.id)}">${esc(i.title)}</option>`).join("")}</select><button class="primary">Add</button><datalist id="checkTags">${[...new Set(data.checkups.map(c => c.tag).filter(Boolean))].map(t => `<option value="${esc(t)}">`).join('')}</datalist></form></section>`;
 
   $('#page').innerHTML = `<header class="home-hero"><div class="kicker">${esc(new Date().toLocaleDateString('en-GB', {weekday: 'long', day: 'numeric', month: 'long'}))}</div><h1>${esc(greeting())}</h1><p class="muted">${esc(summary || 'A quiet day so far.')}</p></header>`
-    + `<div class="home-grid"><div class="home-col">${inbox}${todo}${mail}</div><div class="home-col">${projects}${checks}${links}</div></div>`;
+    + `<div class="home-grid"><div class="home-col">${inbox}${agenda}${todo}${mail}</div><div class="home-col">${projects}${recent}${checks}${links}</div></div>`;
   const quickThought = $('#quickThought');
   if (quickThought) quickThought.onsubmit = e => {
     e.preventDefault();
@@ -1085,6 +1124,68 @@ $('#content').addEventListener('drop', e => {
   document.querySelectorAll('.space-drop-active').forEach(n => n.classList.remove('space-drop-active'));
 });
 
+/* Structured project tasks; locally saved, with list and board views. */
+let taskFilter='Open',taskView='List';
+const taskOpen=t=>t.status!=='Done';
+const dueLabel=t=>t.due ? ((t.due<today()&&taskOpen(t))?'Overdue · ':'')+t.due : '';
+const taskSort=(a,b)=>(a.due||'9999').localeCompare(b.due||'9999') ||
+  (a.priority==='High'?-1:a.priority==='Low'?1:0)-(b.priority==='High'?-1:b.priority==='Low'?1:0) ||
+  String(b.updatedAt).localeCompare(String(a.updatedAt));
+function taskRow(t) {
+  const p=itemBy(t.itemId);
+  return '<div class="task-row '+(t.status==='Done'?'task-complete':'')+'">'
+    +'<input type="checkbox" data-task-done="'+esc(t.id)+'" aria-label="Complete '+esc(t.title)+'" '+(t.status==='Done'?'checked':'')+'>'
+    +'<button class="task-title" data-task-edit="'+esc(t.id)+'"><strong>'+esc(t.title)+'</strong><span class="tiny muted">'+esc(p?.title||'General')+(t.priority!=='Normal'?' · '+esc(t.priority):'')+(t.due?' · '+esc(dueLabel(t)):'')+'</span></button>'
+    +'<select data-task-status="'+esc(t.id)+'" aria-label="Status of '+esc(t.title)+'">'+opts(['To do','In progress','Done'].map(x=>[x,x]),t.status)+'</select>'
+    +(p?'<button class="quiet tiny" data-open="'+esc(p.id)+'">↗</button>':'')+'</div>';
+}
+function taskColumn(status,tasks) {
+  return '<section class="task-column"><h3>'+esc(status)+' <span class="tiny muted">'+tasks.length+'</span></h3>'
+    +(tasks.map(taskRow).join('')||'<p class="tiny muted">No tasks here.</p>')+'</section>';
+}
+function renderTasks() {
+  const tasks=[...data.tasks].filter(t=>taskFilter==='All' || (taskFilter==='Open'?taskOpen(t):
+    taskFilter==='Overdue'?taskOpen(t)&&t.due&&t.due<today():t.status===taskFilter)).sort(taskSort);
+  $('#page').innerHTML=head('My tasks','Everything that needs doing, across your spaces.','<button class="primary" data-task-new="">+ Task</button>')
+    +'<div class="filters">'+['Open','Overdue','All','Done'].map(f=>'<button data-task-filter="'+esc(f)+'" class="'+(taskFilter===f?'selected':'')+'">'+esc(f)+'</button>').join('')+'</div>'
+    +'<div class="row" style="margin:8px 0 16px"><button data-task-view="List" class="'+(taskView==='List'?'selected':'')+'">List</button><button data-task-view="Board" class="'+(taskView==='Board'?'selected':'')+'">Board</button><span class="muted tiny">'+tasks.length+' tasks</span></div>'
+    +(taskView==='Board'?'<div class="task-board">'+['To do','In progress','Done'].map(x=>taskColumn(x,tasks.filter(t=>t.status===x))).join('')+'</div>':
+      '<div class="task-list">'+(tasks.map(taskRow).join('')||'<div class="empty">Nothing to do in this view.</div>')+'</div>');
+}
+function editTask(id='',itemId='') {
+  const old=data.tasks.find(t=>t.id===id);
+  const t=old||{title:'',itemId,status:'To do',priority:'Normal',due:''};
+  const fields=field('Task',inp('taskTitle',t.title,true))
+    +field('Project',sel('taskProject',[['','General / no project'],...data.items.filter(i=>!i.archived).map(i=>[i.id,i.title])],t.itemId))
+    +field('Status',sel('taskStatus',['To do','In progress','Done'].map(x=>[x,x]),t.status))
+    +field('Priority',sel('taskPriority',['Low','Normal','High'].map(x=>[x,x]),t.priority))
+    +field('Due date (optional)','<input name="taskDue" type="date" value="'+esc(t.due)+'">');
+  modal(old?'Edit task':'New task','<div class="stack">'+fields+'</div>',f=>{
+    const title=String(f.get('taskTitle')||'').trim().slice(0,300);
+    if (!title) throw Error('Add a task name.');
+    const entry={...old,id:old?.id||uid(),title,itemId:String(f.get('taskProject')||''),status:String(f.get('taskStatus')),priority:String(f.get('taskPriority')),due:String(f.get('taskDue')||''),createdAt:old?.createdAt||now(),updatedAt:now()};
+    if (old) Object.assign(old,entry); else data.tasks.push(entry);
+    save();toast('Task saved.');
+  },old?()=>{data.tasks=data.tasks.filter(x=>x.id!==id);save();toast('Task deleted.');}:null);
+}
+
+const TASK_TEMPLATES={
+  application:['Check requirements and eligibility','Tailor CV and supporting statement','Submit application','Record submission and follow-up date','Prepare for interview'],
+  research:['Define research question','Find and review sources','Outline the approach','Draft findings','Review and refine'],
+  business:['Validate customer problem','Research competitors and open-source options','Estimate costs and pricing','Build minimal prototype','Talk to potential customers'],
+  general:['Define desired outcome','Decide next steps','Review progress']
+};
+function applyTaskTemplate(id,kind){
+  const item=itemBy(id),list=TASK_TEMPLATES[kind];
+  if(!item||!list)return;
+  const duplicate=data.tasks.filter(t=>t.itemId===id).map(t=>t.title.toLowerCase());
+  const add=list.filter(t=>!duplicate.includes(t.toLowerCase()));
+  if(!add.length)return toast('This checklist is already in the project.');
+  if(!confirm('Add '+add.length+' checklist tasks to '+item.title+'? Existing tasks will stay unchanged.'))return;
+  for(const title of add)data.tasks.push({id:uid(),itemId:id,title,status:'To do',priority:'Normal',due:'',createdAt:now(),updatedAt:now()});
+  save();toast('Checklist added.');
+}
+
 function renderItems(type) {
   const all = data.items.filter(i => type === 'project' ? i.type !== 'interest' : i.type === 'interest'),
     items = all.filter(i => (filter === 'Archived' ? i.archived : !i.archived && (filter === 'All' || i.status === filter)) && (type !== 'project' || projectRegion === 'All' || i.region === projectRegion)
@@ -1116,6 +1217,7 @@ function renderDetail() {
   $('#page').innerHTML = `<div class="project-page"><div class="crumb"><button class="quiet" data-nav="${back}">${i.type === 'interest' ? 'Interests' : 'Projects'}</button><span>/</span><span>${esc(i.title)}</span></div><header class="project-header"><div class="row between"><span class="eyebrow">${esc(regionOf(i).name)} / ${esc(i.type)}</span><div class="row"><button data-locate="${esc(i.id)}">View on map</button><button data-item-archive="${esc(i.id)}">${i.archived ? 'Restore' : 'Archive'}</button><button data-edit="${esc(i.id)}">Edit details</button></div></div><input class="project-title project-title-edit" type="text" maxlength="120" data-inline-item="${esc(i.id)}" data-field="title" value="${esc(i.title)}" aria-label="Rename project inline"><div class="row">${chip(i.status)}<span class="tiny muted">Updated ${esc(i.updatedAt.slice(0, 10))}</span></div></header>`
     + `<div class="project-columns"><div class="project-body"><section class="project-section"><div class="row between section-head"><h2>Context & overview</h2><button class="quiet" data-edit="${esc(i.id)}">Edit</button></div><textarea class="inline-body" data-inline-item="${esc(i.id)}" data-field="description" placeholder="What's this about? Why does it matter? Where are we now? Add useful background here…" aria-label="Project context">${esc(i.description)}</textarea></section>`
     + `<section class="project-section"><div class="row between section-head"><h2>Notes <span class="muted tiny">${notes.length}</span></h2><button class="primary" data-note-new="${esc(i.id)}">+ New note</button></div>${notes.map(n => `<div class="project-note"><div class="row between"><input class="inline-title" data-inline-note="${esc(n.id)}" data-field="title" aria-label="Note title" value="${esc(n.title)}"><button class="quiet" data-note-edit="${esc(n.id)}" aria-label="Edit note">⋯</button></div><textarea class="inline-body" data-inline-note="${esc(n.id)}" data-field="body" aria-label="Note body">${esc(n.body)}</textarea><div class="tiny muted" style="margin-top:8px">${esc(String(n.updatedAt || n.createdAt || '').slice(0, 10))}</div></div>`).join('') || '<div class="empty">No notes yet. Use this space for research, rough thoughts and plans.</div>'}</section>`
+    + `<section class="project-section"><div class="row between section-head"><h2>Tasks <span class="muted tiny">${data.tasks.filter(t=>t.itemId===i.id && taskOpen(t)).length} open</span></h2><button class="primary" data-task-new="${esc(i.id)}">+ Task</button></div><div class="task-starter"><span class="tiny muted">Start with a checklist:</span><select data-task-template="${esc(i.id)}" aria-label="Add task checklist"><option value="">Choose template…</option><option value="application">Job application</option><option value="research">Research</option><option value="business">Business project</option><option value="general">General project</option></select></div>${data.tasks.filter(t=>t.itemId===i.id).sort(taskSort).map(taskRow).join('') || '<div class="empty">No tasks yet. Add a next step here.</div>'}</section>`
     + `<section class="project-section"><div class="row between section-head"><h2>Decisions & updates</h2><button data-event-new="${esc(i.id)}">+ Add update</button></div>${events.map(e => `<div class="project-note"><div class="tiny muted">${esc(e.date)} · ${esc(e.kind)}</div><div class="row between"><h3>${esc(e.title)}</h3><button class="quiet" data-event-edit="${esc(e.id)}">Edit</button></div><p class="project-text">${esc(e.body)}</p></div>`).join('') || '<div class="empty">No updates recorded.</div>'}</section></div>`
     + `<aside class="project-meta"><div class="stack"><h3>Next direction</h3><textarea class="inline-body" data-inline-item="${esc(i.id)}" data-field="next" placeholder="What comes next?" aria-label="Next direction">${esc(i.next)}</textarea><button class="quiet" data-edit="${esc(i.id)}">Edit next direction</button></div><div class="stack"><div class="row between"><h3>Resources & chats</h3><button class="quiet tiny" data-edit="${esc(i.id)}">Edit</button></div><div class="linkslist">${i.links.map((url, index) => `<div class="resource-entry">${extLink(new URL(safeLink(url) || 'https://invalid.local/').hostname || url, url)}<button type="button" class="quiet" data-resource-remove="${esc(i.id)}" data-resource-index="${index}" aria-label="Remove link">×</button></div>`).join('') || '<span class="tiny muted">No links yet.</span>'}</div><form class="resource-add" data-resource-form="${esc(i.id)}"><input type="url" name="url" placeholder="Paste URL to save" aria-label="Add resource link" required><button type="submit">Add link</button></form></div><div class="stack"><h3>Files</h3><p class="tiny muted">Files stay on this Mac, outside JSON exports and GitHub. Up to 15 MB each.</p><input type="file" data-attachment-file="${esc(i.id)}" aria-label="Attach a file to project"><div class="linkslist">${(i.attachments || []).map(a => `<div class="resource-entry"><button data-attachment-open="${esc(a.id)}" aria-label="Open ${esc(a.name)}">${esc(a.name)}</button><button class="quiet" data-attachment-delete="${esc(a.id)}" data-attachment-item="${esc(i.id)}" aria-label="Remove ${esc(a.name)}">×</button></div>`).join('') || '<span class="tiny muted">No files attached yet.</span>'}</div></div><div class="stack"><h3>Related emails <span class="muted tiny">${(i.mailRefs||[]).length}</span></h3><div class="linkslist">${(i.mailRefs||[]).map(m=>`<button data-mail-thread="${esc(m.id)}">✉ ${esc(m.subject)}</button>`).join('') || '<span class="tiny muted">Link messages from the Mail section to find them here.</span>'}</div></div><div class="stack"><h3>Connected entries</h3><div class="linkslist">${related.map(x => `<button data-open="${esc(x.id)}">↗ ${esc(x.title)}</button>`).join('') + extraLinked.map(x => `<button data-locate="${esc(x.target.id)}">↗ ${esc(x.target.title)}${x.label ? ' · '+esc(x.label) : ''}</button>`).join('') || '<span class="tiny muted">No connections yet</span>'}</div><button class="quiet" data-locate="${esc(i.id)}">Manage connections on map</button></div></aside></div></div>`;
 }
@@ -1375,7 +1477,7 @@ async function storeWallpaper(file) {
   } catch (e) { toast('Could not save wallpaper. Your previous wallpaper is unchanged.'); }
 }
 
-const HOME_PARTS = [['mail', 'Mail'], ['todo', 'To do lists'], ['projects', 'Projects in progress'], ['links', 'Quick links'], ['checkups', 'Check up on']];
+const HOME_PARTS = [['tasks', 'Upcoming tasks'], ['recent', 'Recently updated'], ['mail', 'Mail'], ['todo', 'To do lists'], ['projects', 'Projects in progress'], ['links', 'Quick links'], ['checkups', 'Check up on']];
 function renderAppearance() {
   const s = data.settings;
   $('#page').innerHTML = head('Settings', 'Everything here is saved on this Mac with your workspace.')
@@ -1791,6 +1893,10 @@ $('#content').addEventListener('click', e => {
   if (paper && el.tagName === 'BUTTON' && (d.paperColor || 'paperAdd' in d || 'paperRemove' in d || 'paperDelete' in d)) return stickyButton(el, paper);
   if (el.tagName === 'A') e.preventDefault();
   if (d.nav) go(d.nav);
+  else if (d.taskNew !== undefined) editTask('',d.taskNew);
+  else if (d.taskEdit) editTask(d.taskEdit);
+  else if (d.taskFilter) {taskFilter=d.taskFilter;renderTasks();}
+  else if (d.taskView) {taskView=d.taskView;renderTasks();}
   else if (d.spaceOpen) { spaceRegion = d.spaceOpen; go('space'); }
   else if (d.spaceNew) editItem(null, 'project', d.spaceNew);
   else if ('inboxFocus' in d) $('#inboxThought')?.focus();
@@ -1975,6 +2081,16 @@ $('#content').addEventListener('submit', e => {
 });
 $('#content').addEventListener('change', e => {
   const el = e.target, d = el.dataset;
+  if (d.taskTemplate) {if(el.value)applyTaskTemplate(d.taskTemplate,el.value);return;}
+  if (d.taskDone) {
+    const t=data.tasks.find(x=>x.id===d.taskDone);if (t) {t.status=el.checked?'Done':'To do';t.updatedAt=now();save();}
+    return;
+  }
+  if (d.taskStatus) {
+    const t=data.tasks.find(x=>x.id===d.taskStatus);
+    if (t && ['To do','In progress','Done'].includes(el.value)){t.status=el.value;t.updatedAt=now();save();}
+    return;
+  }
   if (d.mailLink) {
     const i=itemBy(el.value), id=d.mailLink, subject=String(el.dataset.mailSubject||'Email').slice(0,150);
     if (i && id.length<=200) {
