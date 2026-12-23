@@ -65,6 +65,8 @@ async def flows(page):
     await page.evaluate("data.tasks=[]; save()")
     await page.evaluate("go('home')")
     await check('home task summary renders', "document.querySelector('[aria-label=\\\"Upcoming tasks\\\"]') !== null")
+    # Note preview escapes HTML and renders local formatting without executing scripts.
+    await check('Markdown preview escapes unsafe tags', "previewMarkdown('# Heading\\n<script>bad()</script>').includes('<h1>Heading</h1>') && !previewMarkdown('<img src=x onerror=bad()>').includes('<img')")
     # Calendar merges project task deadlines, follow-up dates and milestones.
     await page.evaluate("go('calendar')")
     await check('calendar day grid opens', "page === 'calendar' && !!document.querySelector('.cal-grid')")
