@@ -67,6 +67,10 @@ async def flows(page):
     await check('home task summary renders', "document.querySelector('[aria-label=\\\"Upcoming tasks\\\"]') !== null")
     # Note preview escapes HTML and renders local formatting without executing scripts.
     await check('Markdown preview escapes unsafe tags', "previewMarkdown('# Heading\\n<script>bad()</script>').includes('<h1>Heading</h1>') && !previewMarkdown('<img src=x onerror=bad()>').includes('<img')")
+    # External calendar events remain in memory and never become workspace records.
+    await page.evaluate("calendarMonth='2026-12'; calendarRemoteMonth='2026-12'; calendarRemoteEvents=[{date:'2026-12-28',title:'Synthetic meeting',kind:'External',id:'fake-event',calendar:'Example'}]; renderCalendar()")
+    await check('external calendar rendered without saving', "document.querySelector('[data-calendar-external=\\\"Synthetic meeting\\\"]') !== null && !JSON.stringify(data).includes('Synthetic meeting')")
+    await page.evaluate("calendarRemoteMonth=''; calendarRemoteEvents=[]")
     # Calendar merges project task deadlines, follow-up dates and milestones.
     await page.evaluate("go('calendar')")
     await check('calendar day grid opens', "page === 'calendar' && !!document.querySelector('.cal-grid')")
