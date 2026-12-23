@@ -58,6 +58,14 @@ async def flows(page):
     await check('space can create project in same area', "!!document.querySelector('[data-space-new=\\\"tech\\\"]')")
     await page.locator('.crumb [data-nav="spaces"]').click()
     await check('space breadcrumb returns', "page === 'spaces'")
+    # Move a project using the space selector, then undo without losing its notes.
+    await page.evaluate("go('space'); spaceRegion = 'tech'; renderSpace()")
+    await page.select_option('[data-space-move="p-site"]', 'business')
+    await check('moving project changes only its area', "itemBy('p-site').region === 'business' && !!document.querySelector('#undoSpaceMove')")
+    await page.click('#undoSpaceMove')
+    await check('undo move restores area', "itemBy('p-site').region === 'tech'")
+    await page.evaluate("go('spaces')")
+    await check('space has draggable project chip', "document.querySelector('[data-space-drag=\\\"p-site\\\"]')?.draggable === true")
     # Projects use compact, searchable rows, preserving status and next action.
     await page.evaluate("go('projects')")
     await check('dense project rows visible', "!!document.querySelector('.project-row[data-open=\"p-site\"]')")
@@ -101,6 +109,13 @@ async def flows(page):
     await page.click('#editor button[type=submit]')
     await check('custom book topic saved', "data.library.find(b => b.id === 'b-1').category === 'Environmental history'")
     await page.evaluate("data.library.find(b => b.id === 'b-1').category = 'Philosophy & religion'; save()")
+    # Search across books, TV, bookmarks, and project notes.
+    await page.evaluate("query = 'Sample Book One'; render()")
+    await check('universal search finds books', "document.querySelector('[data-extra-edit=\\\"library:b-1\\\"]') !== null")
+    await page.evaluate("query = 'Sample Show'; render()")
+    await check('universal search finds TV', "document.querySelector('[data-media-edit=\\\"m-1\\\"]') !== null")
+    await page.evaluate("query = ''; go('notes')")
+    await check('notebook notes have direct project selector', "document.querySelector('[data-note-project]') !== null")
     # TV genres are editable without changing playback progress or existing IDs.
     await page.evaluate("go('media')")
     await check('uncategorised TV remains accessible', "!!document.querySelector('[data-media-genre=\\\"m-1\\\"]')")
