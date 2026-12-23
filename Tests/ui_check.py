@@ -65,6 +65,17 @@ async def flows(page):
     await page.evaluate("data.tasks=[]; save()")
     await page.evaluate("go('home')")
     await check('home task summary renders', "document.querySelector('[aria-label=\\\"Upcoming tasks\\\"]') !== null")
+    # Calendar merges project task deadlines, follow-up dates and milestones.
+    await page.evaluate("go('calendar')")
+    await check('calendar day grid opens', "page === 'calendar' && !!document.querySelector('.cal-grid')")
+    await page.evaluate("calendarMonth = '2026-12'; renderCalendar()")
+    await check('month controls work', "document.querySelector('.cal-tools h2')?.textContent?.includes('December')")
+    await page.click('[data-calendar-next]')
+    await check('next month navigation', "calendarMonth === '2027-01'")
+    await page.click('[data-calendar-prev]')
+    await check('previous month navigation', "calendarMonth === '2026-12'")
+    await page.click('[data-calendar-today]')
+    await check('today navigation', "calendarMonth === today().slice(0,7)")
     # A project can be renamed inline without opening an editor.
     await page.evaluate("showItem('p-site')")
     await page.fill('input.project-title-edit', 'Personal website updated')
