@@ -179,6 +179,8 @@ h1,h2,h3{margin:0;font-weight:600}
 .task-column .task-row{display:flex;flex-wrap:wrap;background:var(--surface);padding:10px;border:1px solid var(--line);border-radius:8px;margin:8px 0}
 @media(max-width:800px){.task-board{grid-template-columns:1fr}}
 
+.task-starter{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0 12px}
+.task-starter select{max-width:190px}
 /* Project page */
 .project-page{max-width:1180px}
 .crumb{display:flex;gap:8px;align-items:center;color:var(--muted);margin-bottom:12px}
@@ -1167,6 +1169,23 @@ function editTask(id='',itemId='') {
   },old?()=>{data.tasks=data.tasks.filter(x=>x.id!==id);save();toast('Task deleted.');}:null);
 }
 
+const TASK_TEMPLATES={
+  application:['Check requirements and eligibility','Tailor CV and supporting statement','Submit application','Record submission and follow-up date','Prepare for interview'],
+  research:['Define research question','Find and review sources','Outline the approach','Draft findings','Review and refine'],
+  business:['Validate customer problem','Research competitors and open-source options','Estimate costs and pricing','Build minimal prototype','Talk to potential customers'],
+  general:['Define desired outcome','Decide next steps','Review progress']
+};
+function applyTaskTemplate(id,kind){
+  const item=itemBy(id),list=TASK_TEMPLATES[kind];
+  if(!item||!list)return;
+  const duplicate=data.tasks.filter(t=>t.itemId===id).map(t=>t.title.toLowerCase());
+  const add=list.filter(t=>!duplicate.includes(t.toLowerCase()));
+  if(!add.length)return toast('This checklist is already in the project.');
+  if(!confirm('Add '+add.length+' checklist tasks to '+item.title+'? Existing tasks will stay unchanged.'))return;
+  for(const title of add)data.tasks.push({id:uid(),itemId:id,title,status:'To do',priority:'Normal',due:'',createdAt:now(),updatedAt:now()});
+  save();toast('Checklist added.');
+}
+
 function renderItems(type) {
   const all = data.items.filter(i => type === 'project' ? i.type !== 'interest' : i.type === 'interest'),
     items = all.filter(i => (filter === 'Archived' ? i.archived : !i.archived && (filter === 'All' || i.status === filter)) && (type !== 'project' || projectRegion === 'All' || i.region === projectRegion)
@@ -1198,7 +1217,7 @@ function renderDetail() {
   $('#page').innerHTML = `<div class="project-page"><div class="crumb"><button class="quiet" data-nav="${back}">${i.type === 'interest' ? 'Interests' : 'Projects'}</button><span>/</span><span>${esc(i.title)}</span></div><header class="project-header"><div class="row between"><span class="eyebrow">${esc(regionOf(i).name)} / ${esc(i.type)}</span><div class="row"><button data-locate="${esc(i.id)}">View on map</button><button data-item-archive="${esc(i.id)}">${i.archived ? 'Restore' : 'Archive'}</button><button data-edit="${esc(i.id)}">Edit details</button></div></div><input class="project-title project-title-edit" type="text" maxlength="120" data-inline-item="${esc(i.id)}" data-field="title" value="${esc(i.title)}" aria-label="Rename project inline"><div class="row">${chip(i.status)}<span class="tiny muted">Updated ${esc(i.updatedAt.slice(0, 10))}</span></div></header>`
     + `<div class="project-columns"><div class="project-body"><section class="project-section"><div class="row between section-head"><h2>Context & overview</h2><button class="quiet" data-edit="${esc(i.id)}">Edit</button></div><textarea class="inline-body" data-inline-item="${esc(i.id)}" data-field="description" placeholder="What's this about? Why does it matter? Where are we now? Add useful background here…" aria-label="Project context">${esc(i.description)}</textarea></section>`
     + `<section class="project-section"><div class="row between section-head"><h2>Notes <span class="muted tiny">${notes.length}</span></h2><button class="primary" data-note-new="${esc(i.id)}">+ New note</button></div>${notes.map(n => `<div class="project-note"><div class="row between"><input class="inline-title" data-inline-note="${esc(n.id)}" data-field="title" aria-label="Note title" value="${esc(n.title)}"><button class="quiet" data-note-edit="${esc(n.id)}" aria-label="Edit note">⋯</button></div><textarea class="inline-body" data-inline-note="${esc(n.id)}" data-field="body" aria-label="Note body">${esc(n.body)}</textarea><div class="tiny muted" style="margin-top:8px">${esc(String(n.updatedAt || n.createdAt || '').slice(0, 10))}</div></div>`).join('') || '<div class="empty">No notes yet. Use this space for research, rough thoughts and plans.</div>'}</section>`
-    + `<section class="project-section"><div class="row between section-head"><h2>Tasks <span class="muted tiny">${data.tasks.filter(t=>t.itemId===i.id && taskOpen(t)).length} open</span></h2><button class="primary" data-task-new="${esc(i.id)}">+ Task</button></div>${data.tasks.filter(t=>t.itemId===i.id).sort(taskSort).map(taskRow).join('') || '<div class="empty">No tasks yet. Add a next step here.</div>'}</section>`
+    + `<section class="project-section"><div class="row between section-head"><h2>Tasks <span class="muted tiny">${data.tasks.filter(t=>t.itemId===i.id && taskOpen(t)).length} open</span></h2><button class="primary" data-task-new="${esc(i.id)}">+ Task</button></div><div class="task-starter"><span class="tiny muted">Start with a checklist:</span><select data-task-template="${esc(i.id)}" aria-label="Add task checklist"><option value="">Choose template…</option><option value="application">Job application</option><option value="research">Research</option><option value="business">Business project</option><option value="general">General project</option></select></div>${data.tasks.filter(t=>t.itemId===i.id).sort(taskSort).map(taskRow).join('') || '<div class="empty">No tasks yet. Add a next step here.</div>'}</section>`
     + `<section class="project-section"><div class="row between section-head"><h2>Decisions & updates</h2><button data-event-new="${esc(i.id)}">+ Add update</button></div>${events.map(e => `<div class="project-note"><div class="tiny muted">${esc(e.date)} · ${esc(e.kind)}</div><div class="row between"><h3>${esc(e.title)}</h3><button class="quiet" data-event-edit="${esc(e.id)}">Edit</button></div><p class="project-text">${esc(e.body)}</p></div>`).join('') || '<div class="empty">No updates recorded.</div>'}</section></div>`
     + `<aside class="project-meta"><div class="stack"><h3>Next direction</h3><textarea class="inline-body" data-inline-item="${esc(i.id)}" data-field="next" placeholder="What comes next?" aria-label="Next direction">${esc(i.next)}</textarea><button class="quiet" data-edit="${esc(i.id)}">Edit next direction</button></div><div class="stack"><div class="row between"><h3>Resources & chats</h3><button class="quiet tiny" data-edit="${esc(i.id)}">Edit</button></div><div class="linkslist">${i.links.map((url, index) => `<div class="resource-entry">${extLink(new URL(safeLink(url) || 'https://invalid.local/').hostname || url, url)}<button type="button" class="quiet" data-resource-remove="${esc(i.id)}" data-resource-index="${index}" aria-label="Remove link">×</button></div>`).join('') || '<span class="tiny muted">No links yet.</span>'}</div><form class="resource-add" data-resource-form="${esc(i.id)}"><input type="url" name="url" placeholder="Paste URL to save" aria-label="Add resource link" required><button type="submit">Add link</button></form></div><div class="stack"><h3>Files</h3><p class="tiny muted">Files stay on this Mac, outside JSON exports and GitHub. Up to 15 MB each.</p><input type="file" data-attachment-file="${esc(i.id)}" aria-label="Attach a file to project"><div class="linkslist">${(i.attachments || []).map(a => `<div class="resource-entry"><button data-attachment-open="${esc(a.id)}" aria-label="Open ${esc(a.name)}">${esc(a.name)}</button><button class="quiet" data-attachment-delete="${esc(a.id)}" data-attachment-item="${esc(i.id)}" aria-label="Remove ${esc(a.name)}">×</button></div>`).join('') || '<span class="tiny muted">No files attached yet.</span>'}</div></div><div class="stack"><h3>Related emails <span class="muted tiny">${(i.mailRefs||[]).length}</span></h3><div class="linkslist">${(i.mailRefs||[]).map(m=>`<button data-mail-thread="${esc(m.id)}">✉ ${esc(m.subject)}</button>`).join('') || '<span class="tiny muted">Link messages from the Mail section to find them here.</span>'}</div></div><div class="stack"><h3>Connected entries</h3><div class="linkslist">${related.map(x => `<button data-open="${esc(x.id)}">↗ ${esc(x.title)}</button>`).join('') + extraLinked.map(x => `<button data-locate="${esc(x.target.id)}">↗ ${esc(x.target.title)}${x.label ? ' · '+esc(x.label) : ''}</button>`).join('') || '<span class="tiny muted">No connections yet</span>'}</div><button class="quiet" data-locate="${esc(i.id)}">Manage connections on map</button></div></aside></div></div>`;
 }
@@ -2062,6 +2081,7 @@ $('#content').addEventListener('submit', e => {
 });
 $('#content').addEventListener('change', e => {
   const el = e.target, d = el.dataset;
+  if (d.taskTemplate) {if(el.value)applyTaskTemplate(d.taskTemplate,el.value);return;}
   if (d.taskDone) {
     const t=data.tasks.find(x=>x.id===d.taskDone);if (t) {t.status=el.checked?'Done':'To do';t.updatedAt=now();save();}
     return;
