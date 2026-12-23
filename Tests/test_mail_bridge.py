@@ -31,7 +31,9 @@ class StubMCP(BaseHTTPRequestHandler):
             result={'tools':[{'name':'list_accounts','inputSchema':{'type':'object','properties':{}}},
                              {'name':'search_mail','inputSchema':{'type':'object','properties':{'query':{'type':'string'}}}},
                              {'name':'list_threads','inputSchema':{'type':'object','properties':{}}},
-                             {'name':'reply_to_thread','inputSchema':{'type':'object','properties':{'threadId':{'type':'string'},'body':{'type':'string'}}}}]}
+                             {'name':'reply_to_thread','inputSchema':{'type':'object','properties':{'threadId':{'type':'string'},'body':{'type':'string'}}}},
+                             {'name':'list_calendars','inputSchema':{'type':'object','properties':{}}},
+                             {'name':'list_events','inputSchema':{'type':'object','properties':{'calendarId':{'type':'string'},'start':{'type':'string'},'end':{'type':'string'}}}}]}
         elif method=='tools/call':
             arg=data['params']
             if arg['name']=='list_accounts': result={'content':[{'type':'text','text':'[]'}]}
@@ -39,6 +41,12 @@ class StubMCP(BaseHTTPRequestHandler):
             elif arg['name']=='search_mail':
                 if arg['arguments'].get('query') != 'atlas search': self.send_error(400);return
                 result={'content':[{'type':'text','text':'{"threads":[{"id":"fake-1","subject":"Example"}]}'}]}
+            elif arg['name']=='list_calendars':
+                result={'content':[{'type':'text','text':'[{"id":"calendar-1","name":"Personal"}]'}]}
+            elif arg['name']=='list_events':
+                if arg['arguments']!={'calendarId':'calendar-1','start':'2026-12-01','end':'2027-01-01'}:
+                    self.send_error(400);return
+                result={'content':[{'type':'text','text':'[{"id":"event-1","title":"Example meeting","start":"2026-12-28"}]'}]}
             elif arg['name']=='reply_to_thread':
                 if arg['arguments'] != {'threadId':'fake-1','body':'Thanks for the update.','type':'reply'}:
                     self.send_error(400);return
@@ -80,6 +88,13 @@ class TestMailBridge(unittest.TestCase):
                     self.assertIn('Example',str(data))
                     with req('POST','mail/read',{'tool':'reply_to_thread','args':{'threadId':'fake-1','body':'Thanks for the update.'}}) as r:
                         self.assertIn('example-draft',str(json.load(r)))
+                    with req('POST','mail/read',{'tool':'list_calendars','args':{}}) as r:
+                        self.assertIn('calendar-1',str(json.load(r)))
+                    with req('POST','mail/read',{'tool':'list_events','args':{'calendarId':'calendar-1','start':'2026-12-01','end':'2027-01-01'}}) as r:
+                        self.assertIn('Example meeting',str(json.load(r)))
+                    with self.assertRaises(HTTPError) as bad_calendar:
+                        req('POST','mail/read',{'tool':'list_events','args':{'calendarId':'calendar-1','start':'garbage','end':'2027-01-01'}})
+                    self.assertEqual(bad_calendar.exception.code,400)
                     with self.assertRaises(HTTPError) as denied:
                         req('POST','mail/read',{'tool':'send_draft','args':{}})
                     self.assertEqual(denied.exception.code,400)
