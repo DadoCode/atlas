@@ -181,6 +181,28 @@ h1,h2,h3{margin:0;font-weight:600}
 
 .task-starter{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0 12px}
 .task-starter select{max-width:190px}
+
+.cal-tools{gap:10px;align-items:center;margin:12px 0}
+.cal-tools h2{font:400 24px var(--serif);margin:0 8px;min-width:180px}
+.cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface)}
+.cal-weekday{text-align:center;padding:10px 2px;background:var(--surface-2);font-size:12px;color:var(--muted)}
+.cal-cell{min-height:105px;border-top:1px solid var(--line);border-right:1px solid var(--line);padding:8px 5px;min-width:0}
+.cal-cell:nth-child(7n){border-right:0}
+.cal-blank{background:var(--surface-2)}
+.cal-today{box-shadow:inset 0 0 0 2px var(--focus)}
+.cal-day{font-size:12px;margin-bottom:6px;font-weight:600}
+.cal-event{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;max-width:100%;width:100%;font-size:11px;padding:4px 5px;margin:3px 0;border:1px solid var(--line);background:var(--surface-2);border-radius:5px;cursor:pointer}
+.cal-done{opacity:.48;text-decoration:line-through}
+@media(max-width:700px){.cal-cell{min-height:70px;padding:3px}.cal-event{font-size:9px}.cal-weekday{font-size:10px}}
+
+.markdown-preview{background:var(--surface-2);border-radius:10px;padding:12px 15px;min-height:70px;word-break:break-word;line-height:1.6}
+.markdown-preview p{margin:5px 0}
+.markdown-preview h1,.markdown-preview h2,.markdown-preview h3{margin:9px 0 5px;font-family:var(--serif)}
+.markdown-preview h1{font-size:24px}.markdown-preview h2{font-size:21px}.markdown-preview h3{font-size:18px}
+.markdown-preview code{font-family:monospace;background:var(--surface);padding:1px 4px;border-radius:4px}
+.markdown-preview blockquote{margin:8px 0;padding-left:12px;border-left:3px solid var(--line-strong)}
+.md-gap{height:10px}.md-bullet,.md-check{padding-left:8px}
+
 /* Project page */
 .project-page{max-width:1180px}
 .crumb{display:flex;gap:8px;align-items:center;color:var(--muted);margin-bottom:12px}
@@ -574,7 +596,7 @@ const relatedOf = i => [...new Set([...i.related, ...data.items.filter(x => x.re
 /* ---------- Navigation ---------- */
 // Six sections in the top menu, each holding one or more pages. Settings sits behind the gear button.
 const SECTIONS = [
-  ['home', 'Home', ['home']],
+  ['home', 'Home', ['home', 'calendar']],
   ['projects', 'Spaces', ['spaces', 'projects', 'tasks', 'direction']],
   ['notes', 'Notes', ['inbox', 'notes', 'sticky']],
   ['collections', 'Collections', ['library', 'media', 'bookmarks', 'interests']],
@@ -583,7 +605,7 @@ const SECTIONS = [
   ['settings', 'Settings', ['appearance', 'sync', 'chess']]
 ];
 const PAGE_LABELS = {
-  home: 'Home', spaces: 'Spaces', projects: 'All projects', tasks: 'My tasks', direction: 'Direction', inbox: 'Inbox', notes: 'Notebook', sticky: 'Sticky notes',
+  home: 'Home', calendar: 'Calendar', spaces: 'Spaces', projects: 'All projects', tasks: 'My tasks', direction: 'Direction', inbox: 'Inbox', notes: 'Notebook', sticky: 'Sticky notes',
   library: 'Books', media: 'TV & media', bookmarks: 'Bookmarks', interests: 'Interests', map: 'Map', mail: 'Mail',
   appearance: 'Appearance', sync: 'Local data & backups', chess: 'Chess.com', detail: 'Project', space: 'Space'
 };
@@ -606,6 +628,7 @@ function showItem(id) {
 
 const PAGES = {
   home: renderHome,
+  calendar: renderCalendar,
   map: renderMap,
   spaces: renderSpaces,
   space: renderSpace,
@@ -675,6 +698,32 @@ function closeModal() {
 function itemCard(i) {
   return `<article class="itemcard" data-open="${esc(i.id)}" tabindex="0" role="button"><div><h2>${esc(i.title)}</h2><div class="tiny muted">${esc(regionOf(i).name)} · ${data.notes.filter(n => n.itemId === i.id).length} notes</div></div><p class="description">${esc(i.description || 'No description yet.')}</p><div>${chip(i.status)}</div><div class="tiny muted item-date">${esc(i.updatedAt.slice(0, 10))} →</div></article>`;
 }
+/* Safe local Markdown preview for notes, intentionally a small readable subset.
+   Escapes all user HTML before adding known formatting tags. */
+const previewNotes=new Set();
+function previewInline(value){
+  return esc(String(value||''))
+    .replace(/\*\*([^*\n]+)\*\*/g,'<strong>$1</strong>')
+    .replace(/(^|[\s(])\*([^*\n]+)\*/g,'$1<em>$2</em>')
+    .replace(/`([^`\n]+)`/g,'<code>$1</code>');
+}
+function previewMarkdown(value){
+  const lines=String(value||'').split(/\r?\n/);
+  return lines.map(line=>{
+    const lineText=line.trim();
+    if(!lineText)return '<div class="md-gap"></div>';
+    const heading=/^(#{1,3})\s+(.+)$/.exec(lineText);
+    if(heading){const size=heading[1].length;return '<h'+size+'>'+previewInline(heading[2])+'</h'+size+'>'}
+    const check=/^[-*]\s+\[([ xX])\]\s+(.+)$/.exec(lineText);
+    if(check)return '<p class="md-check">'+(check[1]===' '? '☐ ':'☑ ')+previewInline(check[2])+'</p>';
+    const bullet=/^[-*]\s+(.+)$/.exec(lineText);
+    if(bullet)return '<p class="md-bullet">• '+previewInline(bullet[1])+'</p>';
+    const quote=/^>\s*(.*)$/.exec(lineText);
+    if(quote)return '<blockquote>'+previewInline(quote[1])+'</blockquote>';
+    return '<p>'+previewInline(lineText)+'</p>';
+  }).join('');
+}
+
 function noteCard(n) {
   return `<article class="panel" data-note-edit="${esc(n.id)}" tabindex="0" role="button"><div class="eyebrow">${esc(itemBy(n.itemId)?.title || 'General note')}</div><h2>${esc(n.title)}</h2><p class="muted">${esc(n.body)}</p><div class="row between"><div class="tiny muted">${esc(String(n.updatedAt || n.createdAt || '').slice(0, 10))}</div><button data-locate="note:${esc(n.id)}">Map ↗</button></div></article>`;
 }
@@ -712,6 +761,55 @@ const greeting = () => {
   return (h < 5 ? 'Good evening' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening') + (data.settings.name.trim() ? ', ' + data.settings.name.trim() : '') + '.';
 };
 let mailTab = 0;
+
+/* Local calendar merges task due dates, follow-up dates, and dated updates.
+   No calendar account or subscription required. */
+let calendarMonth = today().slice(0,7);
+function calendarEntries(){
+  const result=[];
+  for(const t of data.tasks){
+    if(t.due && /^\d{4}-\d{2}-\d{2}$/.test(t.due))
+      result.push({date:t.due,title:t.title,kind:'Task',id:t.id,itemId:t.itemId,done:t.status==='Done'});
+  }
+  for(const c of data.checkups){
+    if(/^\d{4}-\d{2}-\d{2}$/.test(c.since))
+      result.push({date:c.since,title:c.what,kind:'Follow-up',id:c.id,itemId:c.itemId,done:c.done});
+  }
+  for(const e of data.events){
+    if(/^\d{4}-\d{2}-\d{2}$/.test(e.date))
+      result.push({date:e.date,title:e.title,kind:e.kind||'Update',id:e.id,itemId:e.itemId,done:false});
+  }
+  return result.sort((a,b)=>a.date.localeCompare(b.date)||a.title.localeCompare(b.title));
+}
+function renderCalendar(){
+  if(!/^\d{4}-\d{2}$/.test(calendarMonth))calendarMonth=today().slice(0,7);
+  const [year,month]=calendarMonth.split('-').map(Number);
+  const offset=(new Date(year,month-1,1).getDay()+6)%7;
+  const days=new Date(year,month,0).getDate();
+  const entries=calendarEntries(), byDay=new Map();
+  for(const e of entries){if(!byDay.has(e.date))byDay.set(e.date,[]);byDay.get(e.date).push(e)}
+  const cells=Array.from({length:offset+days},(_,n)=>{
+    const day=n-offset+1;
+    if(day<1)return '<div class="cal-cell cal-blank" aria-hidden="true"></div>';
+    const iso=calendarMonth+'-'+String(day).padStart(2,'0'),things=byDay.get(iso)||[];
+    return '<div class="cal-cell '+(iso===today()?'cal-today':'')+'"><div class="cal-day">'+day+'</div>'
+      +things.slice(0,4).map(e=>'<button class="cal-event '+(e.done?'cal-done':'')+'" '+(e.kind==='Task'?'data-task-edit="'+esc(e.id)+'"':e.kind==='Follow-up'?'data-check-edit="'+esc(e.id)+'"':'data-event-edit="'+esc(e.id)+'"')+' title="'+esc(e.kind+' · '+e.title)+'">'+esc(e.title)+'</button>').join('')
+      +(things.length>4?'<span class="tiny muted">+'+(things.length-4)+' more</span>':'')+'</div>';
+  }).join('');
+  const heading=new Date(year,month-1,1).toLocaleDateString('en-GB',{month:'long',year:'numeric'});
+  const upcoming=entries.filter(e=>e.date>=today()&&!e.done).slice(0,12);
+  $('#page').innerHTML=head('Calendar','Deadlines, follow-ups and dated updates in one local view.','<button data-task-new="">+ Task</button>')
+    +'<div class="row cal-tools"><button data-calendar-prev aria-label="Previous month">←</button><h2>'+esc(heading)+'</h2><button data-calendar-next aria-label="Next month">→</button><button data-calendar-today>Today</button></div>'
+    +'<div class="cal-grid">'+['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=>'<div class="cal-weekday">'+d+'</div>').join('')+cells+'</div>'
+    +'<section class="panel" style="margin-top:20px"><h3>Upcoming dates</h3>'
+    +(upcoming.map(e=>'<div class="extra-row"><div><strong>'+esc(e.title)+'</strong><p class="tiny muted">'+esc(e.date)+' · '+esc(e.kind)+(itemBy(e.itemId)?' · '+esc(itemBy(e.itemId).title):'')+'</p></div>'
+      +(e.kind==='Task'?'<button data-task-edit="'+esc(e.id)+'">Edit</button>':e.kind==='Follow-up'?'<button data-check-edit="'+esc(e.id)+'">Open</button>':'<button data-event-edit="'+esc(e.id)+'">Open</button>')+'</div>').join('')||'<p class="muted">No upcoming dates recorded yet.</p>')+'</section>';
+}
+function shiftCalendar(delta) {
+  const [y,m]=calendarMonth.split('-').map(Number),d=new Date(y,m-1+delta,1);
+  calendarMonth=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+  renderCalendar();
+}
 
 function renderHome() {
   const show = data.settings.home,
@@ -1216,7 +1314,7 @@ function renderDetail() {
     related = relatedOf(i), extraLinked = data.connections.filter(c => c.a === i.id || c.b === i.id).map(c => ({target:mapRecord(c.a === i.id ? c.b : c.a), label:c.label})).filter(x => x.target && !related.some(r => r.id === x.target.id)), back = i.type === 'interest' ? 'interests' : 'projects';
   $('#page').innerHTML = `<div class="project-page"><div class="crumb"><button class="quiet" data-nav="${back}">${i.type === 'interest' ? 'Interests' : 'Projects'}</button><span>/</span><span>${esc(i.title)}</span></div><header class="project-header"><div class="row between"><span class="eyebrow">${esc(regionOf(i).name)} / ${esc(i.type)}</span><div class="row"><button data-locate="${esc(i.id)}">View on map</button><button data-item-archive="${esc(i.id)}">${i.archived ? 'Restore' : 'Archive'}</button><button data-edit="${esc(i.id)}">Edit details</button></div></div><input class="project-title project-title-edit" type="text" maxlength="120" data-inline-item="${esc(i.id)}" data-field="title" value="${esc(i.title)}" aria-label="Rename project inline"><div class="row">${chip(i.status)}<span class="tiny muted">Updated ${esc(i.updatedAt.slice(0, 10))}</span></div></header>`
     + `<div class="project-columns"><div class="project-body"><section class="project-section"><div class="row between section-head"><h2>Context & overview</h2><button class="quiet" data-edit="${esc(i.id)}">Edit</button></div><textarea class="inline-body" data-inline-item="${esc(i.id)}" data-field="description" placeholder="What's this about? Why does it matter? Where are we now? Add useful background here…" aria-label="Project context">${esc(i.description)}</textarea></section>`
-    + `<section class="project-section"><div class="row between section-head"><h2>Notes <span class="muted tiny">${notes.length}</span></h2><button class="primary" data-note-new="${esc(i.id)}">+ New note</button></div>${notes.map(n => `<div class="project-note"><div class="row between"><input class="inline-title" data-inline-note="${esc(n.id)}" data-field="title" aria-label="Note title" value="${esc(n.title)}"><button class="quiet" data-note-edit="${esc(n.id)}" aria-label="Edit note">⋯</button></div><textarea class="inline-body" data-inline-note="${esc(n.id)}" data-field="body" aria-label="Note body">${esc(n.body)}</textarea><div class="tiny muted" style="margin-top:8px">${esc(String(n.updatedAt || n.createdAt || '').slice(0, 10))}</div></div>`).join('') || '<div class="empty">No notes yet. Use this space for research, rough thoughts and plans.</div>'}</section>`
+    + `<section class="project-section"><div class="row between section-head"><h2>Notes <span class="muted tiny">${notes.length}</span></h2><button class="primary" data-note-new="${esc(i.id)}">+ New note</button></div>${notes.map(n => `<div class="project-note"><div class="row between"><input class="inline-title" data-inline-note="${esc(n.id)}" data-field="title" aria-label="Note title" value="${esc(n.title)}"><div class="row"><button class="quiet tiny" data-note-preview="${esc(n.id)}">${previewNotes.has(n.id)?'Edit text':'Preview'}</button><button class="quiet" data-note-edit="${esc(n.id)}" aria-label="Edit note">⋯</button></div></div>${previewNotes.has(n.id)?`<div class="markdown-preview">${previewMarkdown(n.body)}</div>`:`<textarea class="inline-body" data-inline-note="${esc(n.id)}" data-field="body" aria-label="Note body">${esc(n.body)}</textarea>`}<div class="tiny muted" style="margin-top:8px">${esc(String(n.updatedAt || n.createdAt || '').slice(0, 10))}</div></div>`).join('') || '<div class="empty">No notes yet. Use this space for research, rough thoughts and plans.</div>'}</section>`
     + `<section class="project-section"><div class="row between section-head"><h2>Tasks <span class="muted tiny">${data.tasks.filter(t=>t.itemId===i.id && taskOpen(t)).length} open</span></h2><button class="primary" data-task-new="${esc(i.id)}">+ Task</button></div><div class="task-starter"><span class="tiny muted">Start with a checklist:</span><select data-task-template="${esc(i.id)}" aria-label="Add task checklist"><option value="">Choose template…</option><option value="application">Job application</option><option value="research">Research</option><option value="business">Business project</option><option value="general">General project</option></select></div>${data.tasks.filter(t=>t.itemId===i.id).sort(taskSort).map(taskRow).join('') || '<div class="empty">No tasks yet. Add a next step here.</div>'}</section>`
     + `<section class="project-section"><div class="row between section-head"><h2>Decisions & updates</h2><button data-event-new="${esc(i.id)}">+ Add update</button></div>${events.map(e => `<div class="project-note"><div class="tiny muted">${esc(e.date)} · ${esc(e.kind)}</div><div class="row between"><h3>${esc(e.title)}</h3><button class="quiet" data-event-edit="${esc(e.id)}">Edit</button></div><p class="project-text">${esc(e.body)}</p></div>`).join('') || '<div class="empty">No updates recorded.</div>'}</section></div>`
     + `<aside class="project-meta"><div class="stack"><h3>Next direction</h3><textarea class="inline-body" data-inline-item="${esc(i.id)}" data-field="next" placeholder="What comes next?" aria-label="Next direction">${esc(i.next)}</textarea><button class="quiet" data-edit="${esc(i.id)}">Edit next direction</button></div><div class="stack"><div class="row between"><h3>Resources & chats</h3><button class="quiet tiny" data-edit="${esc(i.id)}">Edit</button></div><div class="linkslist">${i.links.map((url, index) => `<div class="resource-entry">${extLink(new URL(safeLink(url) || 'https://invalid.local/').hostname || url, url)}<button type="button" class="quiet" data-resource-remove="${esc(i.id)}" data-resource-index="${index}" aria-label="Remove link">×</button></div>`).join('') || '<span class="tiny muted">No links yet.</span>'}</div><form class="resource-add" data-resource-form="${esc(i.id)}"><input type="url" name="url" placeholder="Paste URL to save" aria-label="Add resource link" required><button type="submit">Add link</button></form></div><div class="stack"><h3>Files</h3><p class="tiny muted">Files stay on this Mac, outside JSON exports and GitHub. Up to 15 MB each.</p><input type="file" data-attachment-file="${esc(i.id)}" aria-label="Attach a file to project"><div class="linkslist">${(i.attachments || []).map(a => `<div class="resource-entry"><button data-attachment-open="${esc(a.id)}" aria-label="Open ${esc(a.name)}">${esc(a.name)}</button><button class="quiet" data-attachment-delete="${esc(a.id)}" data-attachment-item="${esc(i.id)}" aria-label="Remove ${esc(a.name)}">×</button></div>`).join('') || '<span class="tiny muted">No files attached yet.</span>'}</div></div><div class="stack"><h3>Related emails <span class="muted tiny">${(i.mailRefs||[]).length}</span></h3><div class="linkslist">${(i.mailRefs||[]).map(m=>`<button data-mail-thread="${esc(m.id)}">✉ ${esc(m.subject)}</button>`).join('') || '<span class="tiny muted">Link messages from the Mail section to find them here.</span>'}</div></div><div class="stack"><h3>Connected entries</h3><div class="linkslist">${related.map(x => `<button data-open="${esc(x.id)}">↗ ${esc(x.title)}</button>`).join('') + extraLinked.map(x => `<button data-locate="${esc(x.target.id)}">↗ ${esc(x.target.title)}${x.label ? ' · '+esc(x.label) : ''}</button>`).join('') || '<span class="tiny muted">No connections yet</span>'}</div><button class="quiet" data-locate="${esc(i.id)}">Manage connections on map</button></div></aside></div></div>`;
@@ -1288,10 +1386,11 @@ function mailValue(result) {
   }
   return content;
 }
-let pendingMailThread = '', lastMailList = null;
+let pendingMailThread = '', lastMailList = null, activeMailThread = '';
 function renderMailThread(result) {
   const target=$('#mailResults');if(!target)return;
   const value=mailValue(result);
+  activeMailThread=String(value?.id || value?.threadId || value?.thread_id || activeMailThread || '');
   if (!value || typeof value!=='object' || !Array.isArray(value.messages)) {
     target.textContent=typeof value==='string' ? value : JSON.stringify(value,null,2);
     return;
@@ -1299,7 +1398,8 @@ function renderMailThread(result) {
   const plain=html=>String(html||'').replace(/<br\s*\/?\s*>/gi,'\n').replace(/<\/p\s*>/gi,'\n\n').replace(/<[^>]+>/g,' ').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').slice(0,45000);
   const sender=m=>Array.isArray(m.from) ? m.from.map(x=>x.name||x.email).join(', ') : String(m.from?.email || m.from || '');
   target.innerHTML='<button data-mail-back>← Back to results</button><h2>'+esc(value.subject||value.title||'Conversation')+'</h2>'
-    +value.messages.map(m=>'<article class="mail-message"><div class="row between"><strong>'+esc(sender(m))+'</strong><span class="tiny muted">'+esc(String(m.date||''))+'</span></div><pre>'+esc(plain(m.body||m.snippet))+'</pre></article>').join('');
+    +value.messages.map(m=>'<article class="mail-message"><div class="row between"><strong>'+esc(sender(m))+'</strong><span class="tiny muted">'+esc(String(m.date||''))+'</span></div><pre>'+esc(plain(m.body||m.snippet))+'</pre></article>').join('')
+    + '<form id="mailDraftForm" class="stack" style="margin-top:16px"><label>Draft reply (not sent)</label><textarea name="body" rows="5" required placeholder="Write your reply…"></textarea><button type="submit">Save reply in Mailspring Drafts</button><p class="tiny muted">Requires Organize & Draft access in Mailspring. Review and send it there; Atlas cannot send messages.</p></form>';
 }
 function renderMailResult(result) {
   lastMailList=result;
@@ -1324,10 +1424,10 @@ async function loadMailBridge() {
   try {
     const state=await atlasMailRequest('status');
     target.innerHTML=state.connected
-      ? '<p class="muted tiny">Connected locally through Mailspring. Read-only access; no emails are stored in Atlas.</p><div class="row"><form id="mailSearchForm" class="row" style="flex:1"><input name="query" placeholder="Search both inboxes" aria-label="Search emails" style="flex:1" required><button type="submit">Search</button></form><button data-mail-recent>Recent mail</button><button data-mail-disconnect>Disconnect</button></div><div id="mailResults" class="mail-results" aria-live="polite"></div>'
+      ? '<p class="muted tiny">Connected locally through Mailspring. Search and read mail, or save replies as drafts; Atlas cannot send. No email contents are stored in your workspace.</p><div class="row"><form id="mailSearchForm" class="row" style="flex:1"><input name="query" placeholder="Search both inboxes" aria-label="Search emails" style="flex:1" required><button type="submit">Search</button></form><button data-mail-recent>Recent mail</button><button data-mail-disconnect>Disconnect</button></div><div id="mailResults" class="mail-results" aria-live="polite"></div>'
       : '<p class="muted tiny">Optional free integration: connect Gmail and Outlook in Mailspring, then enable its MCP Server (Read Only). Atlas connects only to its local server.</p><form id="mailConnectForm" class="stack"><label>Local MCP port<input name="port" type="number" min="1024" max="65535" value="'+state.port+'" required></label><label>Bearer token<input name="token" type="password" autocomplete="off" required placeholder="Paste from Mailspring → Preferences → MCP Server"></label><button class="primary" type="submit">Connect local email</button></form><p class="muted tiny"><a href="https://www.getmailspring.com/docs/connect-ai-assistants-with-mcp" target="_blank" rel="noopener noreferrer">Mailspring setup instructions ↗</a>. Your token stays in a private local settings file, never in Atlas exports.</p>';
     if (state.connected && pendingMailThread) {
-      const id=pendingMailThread; pendingMailThread='';
+      const id=pendingMailThread; pendingMailThread=''; activeMailThread=id;
       const results=$('#mailResults');if(results)results.textContent='Loading linked email…';
       atlasMailRequest('read','POST',{tool:'get_thread',args:{id}}).then(renderMailThread).catch(e=>{if($('#mailResults'))$('#mailResults').textContent=e.message});
     }
@@ -1344,7 +1444,7 @@ function renderMail() {
   else $('#mailBridge').textContent='Mail integration requires Atlas Desktop. Browser shortcuts remain available.';
 }
 $('#content').addEventListener('submit', async e => {
-  if (!['mailConnectForm','mailSearchForm'].includes(e.target.id)) return;
+  if (!['mailConnectForm','mailSearchForm','mailDraftForm'].includes(e.target.id)) return;
   e.preventDefault();
   const form=e.target;const data=new FormData(form);
   try {
@@ -1353,6 +1453,13 @@ $('#content').addEventListener('submit', async e => {
       await atlasMailRequest('config','POST',{port:Number(data.get('port')),token:String(data.get('token')||'')});
       await loadMailBridge();
       toast('Local mail connected.');
+    } else if (form.id==='mailDraftForm') {
+      const body=String(data.get('body')||'').trim();
+      if (!activeMailThread || !body) throw Error('Open a conversation and enter a reply.');
+      if (!confirm('Save this reply as a draft in Mailspring? It will NOT be sent.')) return;
+      await atlasMailRequest('read','POST',{tool:'reply_to_thread',args:{threadId:activeMailThread,body}});
+      toast('Draft saved in Mailspring. Open Mailspring to review and send.');
+      const button=form.querySelector('button');if(button)button.disabled=true;
     } else {
       const result=$('#mailResults');result.textContent='Searching…';
       renderMailResult(await atlasMailRequest('read','POST',{tool:'search_mail',args:{query:String(data.get('query')||'')}}));
@@ -1893,6 +2000,9 @@ $('#content').addEventListener('click', e => {
   if (paper && el.tagName === 'BUTTON' && (d.paperColor || 'paperAdd' in d || 'paperRemove' in d || 'paperDelete' in d)) return stickyButton(el, paper);
   if (el.tagName === 'A') e.preventDefault();
   if (d.nav) go(d.nav);
+  else if ('calendarPrev' in d) shiftCalendar(-1);
+  else if ('calendarNext' in d) shiftCalendar(1);
+  else if ('calendarToday' in d) {calendarMonth=today().slice(0,7);renderCalendar();}
   else if (d.taskNew !== undefined) editTask('',d.taskNew);
   else if (d.taskEdit) editTask(d.taskEdit);
   else if (d.taskFilter) {taskFilter=d.taskFilter;renderTasks();}
@@ -1961,6 +2071,7 @@ $('#content').addEventListener('click', e => {
     atlasMailRequest('read','POST',{tool:'search_mail',args:{query:'in:inbox'}}).then(renderMailResult).catch(e=>{if(target)target.textContent=e.message});
   }
   else if (d.mailThread) {
+    activeMailThread=d.mailThread;
     if (page !== 'mail') {pendingMailThread=d.mailThread; go('mail');}
     else {
       const target=$('#mailResults'); if (target) target.textContent='Loading thread…';
@@ -1985,6 +2096,7 @@ $('#content').addEventListener('click', e => {
   else if (d.new) editItem(null, d.new);
   else if (d.filter) { filter = d.filter; render(); }
   else if ('noteNew' in d) page === 'detail' ? newInlineNote(d.noteNew) : editNote(null, d.noteNew);
+  else if (d.notePreview) {previewNotes.has(d.notePreview)?previewNotes.delete(d.notePreview):previewNotes.add(d.notePreview);renderDetail();}
   else if (d.noteEdit) editNote(d.noteEdit);
   else if ('eventNew' in d) editEvent(null, d.eventNew);
   else if (d.eventEdit) editEvent(d.eventEdit);

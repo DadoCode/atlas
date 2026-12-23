@@ -60,7 +60,7 @@ from pathlib import Path
 from urllib.request import Request, urlopen
 from urllib.error import URLError, HTTPError
 
-READ_TOOLS = frozenset(('list_accounts','list_folders','list_threads','search_mail','get_thread','get_message'))
+ALLOWED_MAIL_TOOLS = frozenset(('list_accounts','list_folders','list_threads','search_mail','get_thread','get_message','reply_to_thread'))
 MAX_RESPONSE = 2_000_000
 class MailBridgeError(Exception):
     pass
@@ -101,7 +101,7 @@ def _request(port, token, method, params=None, sid=None, notification=False):
         raise MailBridgeError('Unexpected response from Mailspring.') from exc
 
 def call(port,token,name,args=None):
-    if name not in READ_TOOLS: raise MailBridgeError('This mail action is not allowed.')
+    if name not in ALLOWED_MAIL_TOOLS: raise MailBridgeError('This mail action is not allowed.')
     init,sid=_request(port,token,'initialize',{'protocolVersion':'2025-06-18','capabilities':{},'clientInfo':{'name':'Atlas local workspace','version':'0.9.0'}})
     if not init: raise MailBridgeError('Mailspring did not initialize.')
     _request(port,token,'notifications/initialized',sid=sid,notification=True)
@@ -124,8 +124,13 @@ def call(port,token,name,args=None):
         props=(offered[name].get('inputSchema') or {}).get('properties',{})
         field=next((x for x in ('id','threadId','thread_id','messageId','message_id') if x in props),'id')
         params={field:identifier}
+    if name=='reply_to_thread':
+        thread=str(params.get('threadId','')).strip()[:200]
+        body=str(params.get('body','')).strip()
+        if not thread or not body or len(body)>20000: raise MailBridgeError('Choose a thread and write a reply under 20,000 characters.')
+        params={'threadId':thread,'body':body,'type':'reply'}
     result,_=_request(port,token,'tools/call',{'name':name,'arguments':params},sid=sid)
-    if result.get('isError'): raise MailBridgeError('Mailspring could not read this mail item.')
+    if result.get('isError'): raise MailBridgeError('Mailspring refused the request. For drafts, select Organize & Draft access in Mailspring.')
     return result
 
 def config_path(home):
