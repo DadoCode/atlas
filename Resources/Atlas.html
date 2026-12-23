@@ -1352,10 +1352,11 @@ function mailValue(result) {
   }
   return content;
 }
-let pendingMailThread = '', lastMailList = null;
+let pendingMailThread = '', lastMailList = null, activeMailThread = '';
 function renderMailThread(result) {
   const target=$('#mailResults');if(!target)return;
   const value=mailValue(result);
+  activeMailThread=String(value?.id || value?.threadId || value?.thread_id || activeMailThread || '');
   if (!value || typeof value!=='object' || !Array.isArray(value.messages)) {
     target.textContent=typeof value==='string' ? value : JSON.stringify(value,null,2);
     return;
@@ -1363,7 +1364,8 @@ function renderMailThread(result) {
   const plain=html=>String(html||'').replace(/<br\s*\/?\s*>/gi,'\n').replace(/<\/p\s*>/gi,'\n\n').replace(/<[^>]+>/g,' ').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').slice(0,45000);
   const sender=m=>Array.isArray(m.from) ? m.from.map(x=>x.name||x.email).join(', ') : String(m.from?.email || m.from || '');
   target.innerHTML='<button data-mail-back>← Back to results</button><h2>'+esc(value.subject||value.title||'Conversation')+'</h2>'
-    +value.messages.map(m=>'<article class="mail-message"><div class="row between"><strong>'+esc(sender(m))+'</strong><span class="tiny muted">'+esc(String(m.date||''))+'</span></div><pre>'+esc(plain(m.body||m.snippet))+'</pre></article>').join('');
+    +value.messages.map(m=>'<article class="mail-message"><div class="row between"><strong>'+esc(sender(m))+'</strong><span class="tiny muted">'+esc(String(m.date||''))+'</span></div><pre>'+esc(plain(m.body||m.snippet))+'</pre></article>').join('')
+    + '<form id="mailDraftForm" class="stack" style="margin-top:16px"><label>Draft reply (not sent)</label><textarea name="body" rows="5" required placeholder="Write your reply…"></textarea><button type="submit">Save reply in Mailspring Drafts</button><p class="tiny muted">Requires Organize & Draft access in Mailspring. Review and send it there; Atlas cannot send messages.</p></form>';
 }
 function renderMailResult(result) {
   lastMailList=result;
@@ -1388,7 +1390,7 @@ async function loadMailBridge() {
   try {
     const state=await atlasMailRequest('status');
     target.innerHTML=state.connected
-      ? '<p class="muted tiny">Connected locally through Mailspring. Read-only access; no emails are stored in Atlas.</p><div class="row"><form id="mailSearchForm" class="row" style="flex:1"><input name="query" placeholder="Search both inboxes" aria-label="Search emails" style="flex:1" required><button type="submit">Search</button></form><button data-mail-recent>Recent mail</button><button data-mail-disconnect>Disconnect</button></div><div id="mailResults" class="mail-results" aria-live="polite"></div>'
+      ? '<p class="muted tiny">Connected locally through Mailspring. Search and read mail, or save replies as drafts; Atlas cannot send. No email contents are stored in your workspace.</p><div class="row"><form id="mailSearchForm" class="row" style="flex:1"><input name="query" placeholder="Search both inboxes" aria-label="Search emails" style="flex:1" required><button type="submit">Search</button></form><button data-mail-recent>Recent mail</button><button data-mail-disconnect>Disconnect</button></div><div id="mailResults" class="mail-results" aria-live="polite"></div>'
       : '<p class="muted tiny">Optional free integration: connect Gmail and Outlook in Mailspring, then enable its MCP Server (Read Only). Atlas connects only to its local server.</p><form id="mailConnectForm" class="stack"><label>Local MCP port<input name="port" type="number" min="1024" max="65535" value="'+state.port+'" required></label><label>Bearer token<input name="token" type="password" autocomplete="off" required placeholder="Paste from Mailspring → Preferences → MCP Server"></label><button class="primary" type="submit">Connect local email</button></form><p class="muted tiny"><a href="https://www.getmailspring.com/docs/connect-ai-assistants-with-mcp" target="_blank" rel="noopener noreferrer">Mailspring setup instructions ↗</a>. Your token stays in a private local settings file, never in Atlas exports.</p>';
     if (state.connected && pendingMailThread) {
       const id=pendingMailThread; pendingMailThread='';
@@ -1408,7 +1410,7 @@ function renderMail() {
   else $('#mailBridge').textContent='Mail integration requires Atlas Desktop. Browser shortcuts remain available.';
 }
 $('#content').addEventListener('submit', async e => {
-  if (!['mailConnectForm','mailSearchForm'].includes(e.target.id)) return;
+  if (!['mailConnectForm','mailSearchForm','mailDraftForm'].includes(e.target.id)) return;
   e.preventDefault();
   const form=e.target;const data=new FormData(form);
   try {
@@ -1417,6 +1419,13 @@ $('#content').addEventListener('submit', async e => {
       await atlasMailRequest('config','POST',{port:Number(data.get('port')),token:String(data.get('token')||'')});
       await loadMailBridge();
       toast('Local mail connected.');
+    } else if (form.id==='mailDraftForm') {
+      const body=String(data.get('body')||'').trim();
+      if (!activeMailThread || !body) throw Error('Open a conversation and enter a reply.');
+      if (!confirm('Save this reply as a draft in Mailspring? It will NOT be sent.')) return;
+      await atlasMailRequest('read','POST',{tool:'reply_to_thread',args:{threadId:activeMailThread,body}});
+      toast('Draft saved in Mailspring. Open Mailspring to review and send.');
+      const button=form.querySelector('button');if(button)button.disabled=true;
     } else {
       const result=$('#mailResults');result.textContent='Searching…';
       renderMailResult(await atlasMailRequest('read','POST',{tool:'search_mail',args:{query:String(data.get('query')||'')}}));
