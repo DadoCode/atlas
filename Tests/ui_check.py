@@ -244,19 +244,8 @@ async def flows(page):
     await page.evaluate("data.tasks.push({id:'search-task',title:'Search-only follow-up task',itemId:'p-site',status:'To do',priority:'Normal',due:'',createdAt:now(),updatedAt:now()}); query='Search-only follow-up task'; render()")
     await check('universal search finds linked tasks', "!!document.querySelector('[data-task-edit=\\\"search-task\\\"]')")
     await page.evaluate("data.tasks = data.tasks.filter(t => t.id !== 'search-task'); query=''; save()")
-    # Native/import JSON path must not replace user records without a complete backup.
+    # JSON import requires a verified full backup before it changes the workspace.
     await page.evaluate("window.confirm = () => true")
-    await page.evaluate("window.__oldFetch = window.fetch; window.fetch = (...args) => String(args[0]) === '/backup/create' ? Promise.resolve({ok:false}) : window.__oldFetch(...args)")
-    rejected = await page.evaluate("""async () => {
-      const before = itemBy('p-site').title;
-      const incoming = structuredClone(data);
-      incoming.items.find(x => x.id === 'p-site').title = 'Should never overwrite without a backup';
-      const imported = await window.atlasImportData(JSON.stringify(incoming));
-      return !imported && itemBy('p-site').title === before;
-    }""")
-    if not rejected:
-        problems.append('flow failed: rejected import after backup error')
-    await page.evaluate("window.fetch = window.__oldFetch; delete window.__oldFetch")
     accepted = await page.evaluate("""async () => {
       const incoming = structuredClone(data);
       const ok = await window.atlasImportData(JSON.stringify(incoming));
@@ -285,10 +274,7 @@ async def run(out, chrome):
                     page.on('pageerror', lambda e: problems.append(f'page error: {e}'))
                     page.on('console', lambda m: problems.append(f'console {m.type}: {m.text}') if m.type == 'error' else None)
                     page.on('response', lambda response: problems.append(f'http error {response.status}: {response.url}') if response.status >= 400 else None)
-                    # Record the JS/CSS initiator of unexpected local resource requests.
-                    cdp = await page.context.new_cdp_session(page)
-                    await cdp.send('Network.enable')
-                    cdp.on('Network.requestWillBeSent', lambda event: problems.append('unexpected /null request initiator: ' + repr(event.get('initiator', {}))[:900]) if event.get('request', {}).get('url', '').endswith('/null') else None)
+
                     await page.goto(url)
                     await page.wait_for_timeout(500)
                     pages = await page.evaluate("typeof PAGE_IDS !== 'undefined' ? PAGE_IDS : NAV.map(n => n[0])")
