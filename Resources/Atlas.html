@@ -396,6 +396,7 @@ function validate(d) {
     ids.add(i.id);
     i.description = String(i.description || '');
     i.next = String(i.next || '');
+    i.archived = !!i.archived;
     i.links = Array.isArray(i.links) ? i.links.filter(x => typeof x === 'string') : [];
     i.related = Array.isArray(i.related) ? i.related.filter(x => typeof x === 'string') : [];
     i.createdAt = String(i.createdAt || today());
@@ -1014,7 +1015,7 @@ document.addEventListener('click', e => {
 const spaceChoice = (item, label = 'Move to space') => '<select data-space-move="' + esc(item.id) + '" aria-label="' + esc(label + ': ' + item.title) + '">' + REGIONS.map(r => '<option value="' + esc(r.id) + '" ' + (r.id === item.region ? 'selected' : '') + '>' + esc(r.name) + '</option>').join('') + '</select>';
 function renderSpaces() {
   const areas = REGIONS.map(r => {
-    const projects = data.items.filter(i => i.region === r.id && i.type !== 'interest');
+    const projects = data.items.filter(i => i.region === r.id && i.type !== 'interest' && !i.archived);
     const linkedNotes = data.notes.filter(n => projects.some(p => p.id === n.itemId)).length;
     return '<section class="space-card" data-space-drop="' + esc(r.id) + '" style="--space-accent:' + esc(r.color || '#74828b') + '">'
       + '<button class="space-card-head" data-space-open="' + esc(r.id) + '"><span class="space-name">' + esc(r.name) + '</span><span class="muted tiny">' + projects.length + ' projects · ' + linkedNotes + ' notes</span><span class="space-arrow">Open space →</span></button>'
@@ -1028,9 +1029,9 @@ function renderSpaces() {
 function renderSpace() {
   const region = REGIONS.find(r => r.id === spaceRegion);
   if (!region) return go('spaces');
-  const entries = data.items.filter(i => i.region === region.id && i.type !== 'interest');
+  const entries = data.items.filter(i => i.region === region.id && i.type !== 'interest' && !i.archived);
   const notes = data.notes.filter(n => entries.some(i => i.id === n.itemId)).sort(byNewest('updatedAt'));
-  const interests = data.items.filter(i => i.region === region.id && i.type === 'interest');
+  const interests = data.items.filter(i => i.region === region.id && i.type === 'interest' && !i.archived);
   $('#page').innerHTML = '<div class="crumb"><button data-nav="spaces">Spaces</button><span>/</span><span>' + esc(region.name) + '</span></div>'
     + head(esc(region.name), entries.length + ' projects · ' + notes.length + ' connected notes', '<button data-topic-rename="' + esc(region.id) + '">Rename space</button> <button class="primary" data-space-new="' + esc(region.id) + '">+ Project</button>')
     + '<div class="space-workspace"><section class="panel"><h2>Projects</h2><div class="project-list">' + (entries.map(i => '<div class="space-entry"><button class="project-row" data-open="' + esc(i.id) + '"><div class="project-main"><strong>' + esc(i.title) + '</strong><span class="tiny muted">' + esc(i.type) + ' · ' + esc(i.status) + '</span></div><div class="project-next">' + esc(i.next || 'Open to add context, notes and next steps') + '</div></button>' + spaceChoice(i) + '</div>').join('') || '<p class="muted">No projects here yet.</p>') + '</div></section>'
@@ -1070,11 +1071,11 @@ $('#content').addEventListener('drop', e => {
 
 function renderItems(type) {
   const all = data.items.filter(i => type === 'project' ? i.type !== 'interest' : i.type === 'interest'),
-    items = all.filter(i => (filter === 'All' || i.status === filter) && (type !== 'project' || projectRegion === 'All' || i.region === projectRegion)
+    items = all.filter(i => (filter === 'Archived' ? i.archived : !i.archived && (filter === 'All' || i.status === filter)) && (type !== 'project' || projectRegion === 'All' || i.region === projectRegion)
       && (type !== 'project' || [i.title, i.next, i.description].join(' ').toLowerCase().includes(projectSearch.toLowerCase()))),
     projectRows = items.map(i => `<button class="project-row" data-open="${esc(i.id)}"><div class="project-main"><strong>${esc(i.title)}</strong><span class="tiny muted">${esc(regionOf(i).name)} · ${esc(i.type)}</span></div><div class="project-next"><span>${esc(i.next || 'No next action set')}</span><span class="tiny muted">Last activity: ${esc(ago(lastActivity(i).at))}</span></div><div class="project-side">${chip(i.status)}<span class="tiny muted">Open →</span></div></button>`).join('');
   $('#page').innerHTML = head(type === 'project' ? 'Your projects' : 'Your interests', type === 'project' ? 'Statuses, next actions and recent activity in one place.' : 'A space for things you enjoy, without turning them into work.', `<button class="primary" data-new="${type}">＋ ${type === 'project' ? 'Project' : 'Interest'}</button>`)
-    + `<div class="filters">${['All', ...new Set(all.map(i => i.status))].map(s => `<button data-filter="${esc(s)}" class="${filter === s ? 'selected' : ''}">${esc(s)}</button>`).join('')}</div>`
+    + `<div class="filters">${['All', ...new Set(all.filter(i => !i.archived).map(i => i.status)), 'Archived'].map(s => `<button data-filter="${esc(s)}" class="${filter === s ? 'selected' : ''}">${esc(s)}</button>`).join('')}</div>`
     + (type === 'project' ? `<div class="project-controls"><input id="projectSearch" placeholder="Search projects and next actions" aria-label="Search projects" value="${esc(projectSearch)}"><select id="projectRegion" aria-label="Filter projects by area"><option value="All">All areas</option>${REGIONS.map(r => `<option value="${esc(r.id)}" ${projectRegion === r.id ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select><span class="muted tiny">${items.length} of ${all.length}</span></div><div class="project-list">${projectRows}</div>` : `<div class="cards">${items.map(itemCard).join('')}</div>`)
     + (!items.length ? '<div class="empty">No matching entries. Try another filter.</div>' : '');
   if (type === 'project') {
@@ -1096,7 +1097,7 @@ function renderDetail() {
   const notes = data.notes.filter(n => n.itemId === i.id).sort(byNewest('updatedAt')),
     events = data.events.filter(e => e.itemId === i.id).sort(byNewest('date')),
     related = relatedOf(i), extraLinked = data.connections.filter(c => c.a === i.id || c.b === i.id).map(c => ({target:mapRecord(c.a === i.id ? c.b : c.a), label:c.label})).filter(x => x.target && !related.some(r => r.id === x.target.id)), back = i.type === 'interest' ? 'interests' : 'projects';
-  $('#page').innerHTML = `<div class="project-page"><div class="crumb"><button class="quiet" data-nav="${back}">${i.type === 'interest' ? 'Interests' : 'Projects'}</button><span>/</span><span>${esc(i.title)}</span></div><header class="project-header"><div class="row between"><span class="eyebrow">${esc(regionOf(i).name)} / ${esc(i.type)}</span><div class="row"><button data-locate="${esc(i.id)}">View on map</button><button data-edit="${esc(i.id)}">Edit details</button></div></div><h1 class="project-title">${esc(i.title)}</h1><div class="row">${chip(i.status)}<span class="tiny muted">Updated ${esc(i.updatedAt.slice(0, 10))}</span></div></header>`
+  $('#page').innerHTML = `<div class="project-page"><div class="crumb"><button class="quiet" data-nav="${back}">${i.type === 'interest' ? 'Interests' : 'Projects'}</button><span>/</span><span>${esc(i.title)}</span></div><header class="project-header"><div class="row between"><span class="eyebrow">${esc(regionOf(i).name)} / ${esc(i.type)}</span><div class="row"><button data-locate="${esc(i.id)}">View on map</button><button data-item-archive="${esc(i.id)}">${i.archived ? 'Restore' : 'Archive'}</button><button data-edit="${esc(i.id)}">Edit details</button></div></div><h1 class="project-title">${esc(i.title)}</h1><div class="row">${chip(i.status)}<span class="tiny muted">Updated ${esc(i.updatedAt.slice(0, 10))}</span></div></header>`
     + `<div class="project-columns"><div class="project-body"><section class="project-section"><div class="row between section-head"><h2>Context & overview</h2><button class="quiet" data-edit="${esc(i.id)}">Edit</button></div><textarea class="inline-body" data-inline-item="${esc(i.id)}" data-field="description" placeholder="What's this about? Why does it matter? Where are we now? Add useful background here…" aria-label="Project context">${esc(i.description)}</textarea></section>`
     + `<section class="project-section"><div class="row between section-head"><h2>Notes <span class="muted tiny">${notes.length}</span></h2><button class="primary" data-note-new="${esc(i.id)}">+ New note</button></div>${notes.map(n => `<div class="project-note"><div class="row between"><input class="inline-title" data-inline-note="${esc(n.id)}" data-field="title" aria-label="Note title" value="${esc(n.title)}"><button class="quiet" data-note-edit="${esc(n.id)}" aria-label="Edit note">⋯</button></div><textarea class="inline-body" data-inline-note="${esc(n.id)}" data-field="body" aria-label="Note body">${esc(n.body)}</textarea><div class="tiny muted" style="margin-top:8px">${esc(String(n.updatedAt || n.createdAt || '').slice(0, 10))}</div></div>`).join('') || '<div class="empty">No notes yet. Use this space for research, rough thoughts and plans.</div>'}</section>`
     + `<section class="project-section"><div class="row between section-head"><h2>Decisions & updates</h2><button data-event-new="${esc(i.id)}">+ Add update</button></div>${events.map(e => `<div class="project-note"><div class="tiny muted">${esc(e.date)} · ${esc(e.kind)}</div><div class="row between"><h3>${esc(e.title)}</h3><button class="quiet" data-event-edit="${esc(e.id)}">Edit</button></div><p class="project-text">${esc(e.body)}</p></div>`).join('') || '<div class="empty">No updates recorded.</div>'}</section></div>`
@@ -1735,6 +1736,10 @@ $('#content').addEventListener('click', e => {
     if (i && Number.isInteger(index) && index >= 0 && index < i.links.length) {
       i.links.splice(index, 1); i.updatedAt = now(); save(); toast('Resource removed.');
     }
+  }
+  else if (d.itemArchive) {
+    const i = itemBy(d.itemArchive);
+    if (i) { i.archived = !i.archived; i.updatedAt = now(); save(); toast(i.archived ? 'Archived. Find it under All projects → Archived.' : 'Restored.'); }
   }
   else if (d.edit) editItem(d.edit);
   else if (d.new) editItem(null, d.new);
