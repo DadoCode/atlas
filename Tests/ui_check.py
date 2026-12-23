@@ -123,6 +123,15 @@ async def flows(page):
     await page.evaluate("showItem('p-site')")
     await page.click('[data-item-archive="p-site"]')
     await check('restored project retained', "itemBy('p-site').archived === false")
+    # Attachments stay local and are accessible from their owning project.
+    await page.evaluate("showItem('p-site')")
+    await check('project attachment chooser exists', "!!document.querySelector('[data-attachment-file=\\\"p-site\\\"]')")
+    await page.evaluate("itemBy('p-site').mailRefs=[{id:'example-thread',subject:'Example interview email',createdAt:'2026-12-01'}]; renderDetail()")
+    await check('related mail appears in project', "!!document.querySelector('[data-mail-thread=\\\"example-thread\\\"]')")
+    await page.evaluate("itemBy('p-site').mailRefs=[]; save()")
+    await page.evaluate("go('mail')")
+    await page.wait_for_timeout(300)
+    await check('unconnected email bridge offers setup', "!!document.querySelector('#mailConnectForm')")
     # Search across books, TV, bookmarks, and project notes.
     await page.evaluate("query = 'Sample Book One'; render()")
     await check('universal search finds books', "document.querySelector('[data-extra-edit=\\\"library:b-1\\\"]') !== null")
