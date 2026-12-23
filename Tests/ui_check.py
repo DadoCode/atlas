@@ -300,6 +300,15 @@ async def run(out, chrome):
             stop(proc)
         with sqlite3.connect(home / 'atlas.sqlite3') as db:
             saved = json.loads(db.execute('SELECT payload FROM workspace WHERE id=1').fetchone()[0])
+    # A successful browser-driven JSON import must leave a complete backup on disk.
+    backups = list((home / 'backups').glob('atlas-complete-*.zip'))
+    if not backups:
+        problems.append('import did not create its required complete backup')
+    else:
+        import zipfile
+        with zipfile.ZipFile(backups[-1]) as archive:
+            if archive.testzip() is not None or 'atlas.sqlite3' not in archive.namelist():
+                problems.append('import backup archive is corrupt')
     lost = missing(json.loads(SAMPLE.read_text(encoding='utf-8')), saved)
     problems += [f'lost or changed after save: {p}' for p in lost]
     return pages, problems
