@@ -161,6 +161,8 @@ h1,h2,h3{margin:0;font-weight:600}
 .note-container select{max-width:100%;margin-left:8px}
 .mail-results{white-space:pre-wrap;overflow:auto;max-height:580px;font-size:13px;padding-top:12px}
 .mail-results .extra-row{white-space:normal}
+.mail-message{margin-top:12px;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.mail-message pre{font:13px/1.6 var(--sans);white-space:pre-wrap;word-break:break-word;max-height:520px;overflow:auto}
 #mailConnectForm input{width:100%}
 /* Project page */
 .project-page{max-width:1180px}
@@ -1175,8 +1177,21 @@ function mailValue(result) {
   }
   return content;
 }
-let pendingMailThread = '';
+let pendingMailThread = '', lastMailList = null;
+function renderMailThread(result) {
+  const target=$('#mailResults');if(!target)return;
+  const value=mailValue(result);
+  if (!value || typeof value!=='object' || !Array.isArray(value.messages)) {
+    target.textContent=typeof value==='string' ? value : JSON.stringify(value,null,2);
+    return;
+  }
+  const plain=html=>String(html||'').replace(/<br\s*\/?\s*>/gi,'\n').replace(/<\/p\s*>/gi,'\n\n').replace(/<[^>]+>/g,' ').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').slice(0,45000);
+  const sender=m=>Array.isArray(m.from) ? m.from.map(x=>x.name||x.email).join(', ') : String(m.from?.email || m.from || '');
+  target.innerHTML='<button data-mail-back>← Back to results</button><h2>'+esc(value.subject||value.title||'Conversation')+'</h2>'
+    +value.messages.map(m=>'<article class="mail-message"><div class="row between"><strong>'+esc(sender(m))+'</strong><span class="tiny muted">'+esc(String(m.date||''))+'</span></div><pre>'+esc(plain(m.body||m.snippet))+'</pre></article>').join('');
+}
 function renderMailResult(result) {
+  lastMailList=result;
   const target=$('#mailResults');
   if (!target) return;
   const value=mailValue(result);
@@ -1203,7 +1218,7 @@ async function loadMailBridge() {
     if (state.connected && pendingMailThread) {
       const id=pendingMailThread; pendingMailThread='';
       const results=$('#mailResults');if(results)results.textContent='Loading linked email…';
-      atlasMailRequest('read','POST',{tool:'get_thread',args:{id}}).then(renderMailResult).catch(e=>{if($('#mailResults'))$('#mailResults').textContent=e.message});
+      atlasMailRequest('read','POST',{tool:'get_thread',args:{id}}).then(renderMailThread).catch(e=>{if($('#mailResults'))$('#mailResults').textContent=e.message});
     }
   } catch(e) {target.textContent='Mail connection unavailable: '+e.message;}
 }
@@ -1834,9 +1849,10 @@ $('#content').addEventListener('click', e => {
     if (page !== 'mail') {pendingMailThread=d.mailThread; go('mail');}
     else {
       const target=$('#mailResults'); if (target) target.textContent='Loading thread…';
-      atlasMailRequest('read','POST',{tool:'get_thread',args:{id:d.mailThread}}).then(renderMailResult).catch(e=>{if(target)target.textContent=e.message});
+      atlasMailRequest('read','POST',{tool:'get_thread',args:{id:d.mailThread}}).then(renderMailThread).catch(e=>{if(target)target.textContent=e.message});
     }
   }
+  else if ('mailBack' in d) { if(lastMailList)renderMailResult(lastMailList); else $('#mailResults').textContent='Search or open recent mail.'; }
   else if ('mailDisconnect' in d) {
     atlasMailRequest('config','DELETE').then(loadMailBridge).catch(e=>toast(e.message));
   }
