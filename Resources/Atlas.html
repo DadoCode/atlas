@@ -481,7 +481,7 @@ function validate(d) {
     githubUser: String(s.githubUser || ''),
     quickLinks: Array.isArray(s.quickLinks) ? s.quickLinks.filter(x => x && typeof x.name === 'string' && typeof x.url === 'string').map(x => ({id: String(x.id || uid()), name: x.name, url: x.url})) : [...QUICK_DEFAULTS.map(([name, url]) => ({id: uid(), name, url})), ...d.bookmarks.filter(x => x.pin && safeLink(x.url)).map(x => ({id: uid(), name: x.title, url: x.url}))],
     mail: Array.isArray(s.mail) ? s.mail.filter(m => m && typeof m.name === 'string').map(m => ({id: String(m.id || uid()), name: m.name, url: String(m.url || '')})) : DEFAULT_MAIL.map(m => ({...m, id: uid()})),
-    home: {mail: true, projects: true, todo: true, links: true, checkups: true, ...(s.home && typeof s.home === 'object' ? s.home : {})}
+    home: {mail: true, projects: true, todo: true, links: true, checkups: true, tasks: true, recent: true, ...(s.home && typeof s.home === 'object' ? s.home : {})}
   };
   // Unrelated records are retained in place; only malformed connection metadata is skipped.
   d.connections = Array.isArray(d.connections) ? d.connections.filter(c => c && typeof c.a === 'string' && typeof c.b === 'string' && c.a !== c.b)
@@ -713,16 +713,19 @@ let mailTab = 0;
 
 function renderHome() {
   const show = data.settings.home,
-    inProgress = data.items.filter(i => i.type !== 'interest' && ['Active', 'Improving', 'Researching'].includes(i.status))
+    inProgress = data.items.filter(i => i.type !== 'interest' && !i.archived && ['Active', 'Improving', 'Researching'].includes(i.status))
       .map(i => ({i, last: lastActivity(i)})).sort((a, b) => String(b.last.at).slice(0, 10).localeCompare(String(a.last.at).slice(0, 10))),
     lists = stickies().filter(n => !n.archived && n.homePinned),
     openChecks = data.checkups.filter(c => !c.done).sort((a, b) => a.since.localeCompare(b.since)),
     reading = data.library.filter(b => b.status === 'Reading').length,
+    upcomingTasks = data.tasks.filter(taskOpen).sort(taskSort),
+    overdueTasks = upcomingTasks.filter(t=>t.due && t.due < today()).length,
     nextCount = inProgress.filter(x => x.i.next).length,
     accounts = data.settings.mail,
     acct = accounts[Math.min(mailTab, accounts.length - 1)],
     quick = data.settings.quickLinks.map(n => [n.name, n.url]);
   const summary = [
+    upcomingTasks.length ? `${upcomingTasks.length} task${upcomingTasks.length === 1 ? '' : 's'} to do${overdueTasks ? ' · '+overdueTasks+' overdue' : ''}` : '',
     nextCount ? `${nextCount} next action${nextCount > 1 ? 's' : ''}` : '',
     openChecks.length ? `${openChecks.length} thing${openChecks.length > 1 ? 's' : ''} waiting on other people` : '',
     reading ? `${reading} book${reading > 1 ? 's' : ''} in progress` : ''
@@ -739,6 +742,13 @@ function renderHome() {
       : `<div class="empty">Projects marked Active, Improving or Researching show here. <button class="quiet" data-new="project">+ New project</button></div>`)
     + `</section>`;
 
+  const agenda = !show.tasks ? '' : `<section class="card" aria-label="Upcoming tasks"><div class="cardhead"><h2>Upcoming tasks</h2><button class="quiet" data-nav="tasks">My tasks →</button></div>`
+    + (upcomingTasks.length ? upcomingTasks.slice(0, 6).map(taskRow).join('') : '<div class="empty">No open tasks. <button class="quiet" data-task-new="">+ Add one</button></div>')
+    + `<button class="quiet" data-task-new="">+ Add task</button></section>`;
+  const recent = !show.recent ? '' : `<section class="card" aria-label="Recently updated projects"><div class="cardhead"><h2>Recently updated</h2><button class="quiet" data-nav="spaces">Spaces →</button></div>`
+    + data.items.filter(i=>!i.archived).sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt))).slice(0,5).map(i=>
+      `<button class="proj" data-open="${esc(i.id)}"><span class="proj-title">${esc(i.title)}</span><span class="tiny muted">${esc(regionOf(i).name)} · ${esc(i.status)}</span></button>`).join('')
+    + '</section>';
   const todo = !show.todo ? '' : `<section class="card" aria-label="To do"><div class="cardhead"><h2>To do</h2><div class="row"><button class="quiet" data-todo-new>+ New list</button><button class="quiet" data-nav="sticky">All notes →</button></div></div>`
     + (lists.length ? `<div class="todo-grid">${lists.map(n => `<div class="todo" style="--paper:var(--paper-${PAPER[n.color] ? n.color : 'yellow'})" data-paper="${esc(n.id)}"><button class="todo-title" data-find-paper="${esc(n.id)}">${esc(n.title || n.body.split('\n')[0].slice(0, 40) || 'Untitled list')}</button>${n.tasks.map((t, j) => `<label class="${t.done ? 'done' : ''}"><input type="checkbox" data-paper-check="${j}" ${t.done ? 'checked' : ''}><span>${esc(t.text || '…')}</span></label>`).join('')}<div class="todo-add"><input data-todo-add placeholder="+ Add task" aria-label="Add a task to ${esc(n.title || 'this list')}"></div></div>`).join('')}</div>`
       : `<div class="empty">Make a list for each part of your life, such as work, personal and side projects. <button class="quiet" data-todo-new>+ New list</button></div>`)
@@ -755,7 +765,7 @@ function renderHome() {
     + `<form class="addline" id="checkAdd"><input name="what" placeholder="Waiting for…" aria-label="What you’re waiting for" required><input name="who" placeholder="From whom" aria-label="From whom"><input name="tag" placeholder="Tag" aria-label="Tag" list="checkTags"><select name="itemId" aria-label="Related project"><option value="">No project</option>${data.items.filter(i => i.type !== "interest").map(i => `<option value="${esc(i.id)}">${esc(i.title)}</option>`).join("")}</select><button class="primary">Add</button><datalist id="checkTags">${[...new Set(data.checkups.map(c => c.tag).filter(Boolean))].map(t => `<option value="${esc(t)}">`).join('')}</datalist></form></section>`;
 
   $('#page').innerHTML = `<header class="home-hero"><div class="kicker">${esc(new Date().toLocaleDateString('en-GB', {weekday: 'long', day: 'numeric', month: 'long'}))}</div><h1>${esc(greeting())}</h1><p class="muted">${esc(summary || 'A quiet day so far.')}</p></header>`
-    + `<div class="home-grid"><div class="home-col">${inbox}${todo}${mail}</div><div class="home-col">${projects}${checks}${links}</div></div>`;
+    + `<div class="home-grid"><div class="home-col">${inbox}${agenda}${todo}${mail}</div><div class="home-col">${projects}${recent}${checks}${links}</div></div>`;
   const quickThought = $('#quickThought');
   if (quickThought) quickThought.onsubmit = e => {
     e.preventDefault();
@@ -1448,7 +1458,7 @@ async function storeWallpaper(file) {
   } catch (e) { toast('Could not save wallpaper. Your previous wallpaper is unchanged.'); }
 }
 
-const HOME_PARTS = [['mail', 'Mail'], ['todo', 'To do lists'], ['projects', 'Projects in progress'], ['links', 'Quick links'], ['checkups', 'Check up on']];
+const HOME_PARTS = [['tasks', 'Upcoming tasks'], ['recent', 'Recently updated'], ['mail', 'Mail'], ['todo', 'To do lists'], ['projects', 'Projects in progress'], ['links', 'Quick links'], ['checkups', 'Check up on']];
 function renderAppearance() {
   const s = data.settings;
   $('#page').innerHTML = head('Settings', 'Everything here is saved on this Mac with your workspace.')
