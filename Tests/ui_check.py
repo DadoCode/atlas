@@ -284,6 +284,7 @@ async def run(out, chrome):
                     page = await browser.new_page(viewport={'width': 1440, 'height': 900}, color_scheme=scheme)
                     page.on('pageerror', lambda e: problems.append(f'page error: {e}'))
                     page.on('console', lambda m: problems.append(f'console {m.type}: {m.text}') if m.type == 'error' else None)
+                    page.on('response', lambda response: problems.append(f'http error {response.status}: {response.url}') if response.status >= 400 else None)
                     await page.goto(url)
                     await page.wait_for_timeout(500)
                     pages = await page.evaluate("typeof PAGE_IDS !== 'undefined' ? PAGE_IDS : NAV.map(n => n[0])")
@@ -301,15 +302,15 @@ async def run(out, chrome):
             stop(proc)
         with sqlite3.connect(home / 'atlas.sqlite3') as db:
             saved = json.loads(db.execute('SELECT payload FROM workspace WHERE id=1').fetchone()[0])
-    # A successful browser-driven JSON import must leave a complete backup on disk.
-    backups = list((home / 'backups').glob('atlas-complete-*.zip'))
-    if not backups:
-        problems.append('import did not create its required complete backup')
-    else:
-        import zipfile
-        with zipfile.ZipFile(backups[-1]) as archive:
-            if archive.testzip() is not None or 'atlas.sqlite3' not in archive.namelist():
-                problems.append('import backup archive is corrupt')
+        # A successful browser-driven JSON import must leave a complete backup on disk.
+        backups = list((home / 'backups').glob('atlas-complete-*.zip'))
+        if not backups:
+            problems.append('import did not create its required complete backup')
+        else:
+            import zipfile
+            with zipfile.ZipFile(backups[-1]) as archive:
+                if archive.testzip() is not None or 'atlas.sqlite3' not in archive.namelist():
+                    problems.append('import backup archive is corrupt')
     lost = missing(json.loads(SAMPLE.read_text(encoding='utf-8')), saved)
     problems += [f'lost or changed after save: {p}' for p in lost]
     return pages, problems
