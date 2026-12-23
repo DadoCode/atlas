@@ -49,12 +49,13 @@ def create_complete_backup():
  destination.mkdir(mode=0o700,exist_ok=True)
  stamp=datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%d-%H%M%S')
  final=destination/('atlas-complete-'+stamp+'-'+secrets.token_hex(3)+'.zip')
+ partial=final.with_suffix('.partial')
  with tempfile.TemporaryDirectory(prefix='atlas-snapshot-',dir=home) as temporary:
   snapshot=Path(temporary)/'atlas.sqlite3'
   with sqlite3.connect(snapshot) as dest:
    conn.backup(dest)
    if dest.execute('PRAGMA integrity_check').fetchone()[0]!='ok': raise OSError('Database integrity check failed')
-  with final.open('xb') as output:
+  with partial.open('xb') as output:
    os.fchmod(output.fileno(),0o600)
    with zipfile.ZipFile(output,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=6) as archive:
     archive.write(snapshot,'atlas.sqlite3')
@@ -66,12 +67,13 @@ def create_complete_backup():
      if count>10000: raise OSError('Too many attachments')
      archive.write(attached,'attachments/'+attached.name)
  try:
-  with zipfile.ZipFile(final) as test:
+  with zipfile.ZipFile(partial) as test:
    bad=test.testzip()
    if bad: raise OSError('Backup verification failed')
  except Exception:
-  final.unlink(missing_ok=True)
+  partial.unlink(missing_ok=True)
   raise
+ os.replace(partial,final)
  return {'file':final.name,'size':final.stat().st_size,'path':str(final)}
 
 def valid_wallpaper(content, mime):
