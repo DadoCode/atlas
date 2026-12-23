@@ -77,6 +77,7 @@ final class AtlasApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKU
         let config = WKWebViewConfiguration()
         config.userContentController.add(self, name: "atlasExport")
         config.userContentController.add(self, name: "atlasImport")
+        config.userContentController.add(self, name: "atlasOpenAttachment")
         // Persistent local WebKit storage is used for UI preferences and themes.
         config.websiteDataStore = .default()
         let web = WKWebView(frame: .zero, configuration: config)
@@ -109,6 +110,16 @@ final class AtlasApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKU
         guard message.frameInfo.isMainFrame,
               message.frameInfo.securityOrigin.host == "127.0.0.1",
               localURL != nil else { return }
+        if message.name == "atlasOpenAttachment", let id = message.body as? String {
+            guard id.range(of: "^[0-9a-f]{32}$", options: .regularExpression) != nil else { return }
+            let folder = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".atlas/attachments", isDirectory: true)
+            guard let files = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey]),
+                  let match = files.first(where: { $0.lastPathComponent.hasPrefix(id + "-") }) else { return }
+            let keys = try? match.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
+            guard keys?.isRegularFile == true, keys?.isSymbolicLink != true else { return }
+            NSWorkspace.shared.open(match)
+            return
+        }
         if message.name == "atlasExport", let payload = message.body as? String {
             guard payload.utf8.count < 50_000_000 else {
                 webView.evaluateJavaScript("window.atlasExportFinished(false)") { _, _ in }
@@ -154,7 +165,7 @@ final class AtlasApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKU
     func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters,
                  initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping ([URL]?) -> Void) {
         let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.json]
+        // Web file inputs are also used for wallpapers and project attachments.
         panel.allowsMultipleSelection = parameters.allowsMultipleSelection
         panel.canChooseDirectories = false
         panel.beginSheetModal(for: window) { response in

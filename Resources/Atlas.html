@@ -136,6 +136,36 @@ h1,h2,h3{margin:0;font-weight:600}
 .linkslist a,.linkslist button{font-size:13px;background:none;border:0;padding:3px 0;min-height:0;color:var(--ink);text-align:left;word-break:break-all}
 .direction-text{white-space:pre-wrap;margin:0}
 
+
+.space-card{padding:0;display:flex;flex-direction:column}
+.space-card-head{border:0;background:transparent;width:100%;padding:20px;text-align:left;display:flex;flex-direction:column;gap:7px;align-items:flex-start;cursor:pointer}
+.space-chips{padding:0 16px 16px;display:flex;flex-wrap:wrap;gap:6px}
+.space-chips button{font-size:12px;min-height:28px;border-radius:18px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:grab}
+.space-chips button:active{cursor:grabbing}
+.space-drop-active{outline:3px dashed var(--space-accent);outline-offset:2px}
+.space-dragging{opacity:.4}
+.space-entry{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line)}
+.space-entry>.project-row{border-bottom:0;flex:1;min-width:0}
+.space-entry select{max-width:155px;min-width:110px}
+#moveUndoBar{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:200;display:flex;align-items:center;gap:12px;background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;box-shadow:0 8px 22px #0003;font-size:13px}
+#moveUndoBar[hidden]{display:none}
+#moveUndoBar button{color:var(--ink);background:var(--bg);border:0;border-radius:7px;padding:7px 12px;cursor:pointer}
+
+.resource-entry{display:flex;align-items:center;justify-content:space-between;gap:6px;max-width:100%}
+.resource-entry>a{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.resource-entry>button{min-width:32px}
+.resource-add{display:flex;gap:6px;align-items:center;margin-top:10px}
+.resource-add input{min-width:0;flex:1}
+.note-container{display:flex;flex-direction:column;min-width:0}
+.note-container>label{padding:5px 8px}
+.note-container select{max-width:100%;margin-left:8px}
+.mail-results{white-space:pre-wrap;overflow:auto;max-height:580px;font-size:13px;padding-top:12px}
+.mail-results .extra-row{white-space:normal}
+.mail-message{margin-top:12px;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.mail-message pre{font:13px/1.6 var(--sans);white-space:pre-wrap;word-break:break-word;max-height:520px;overflow:auto}
+#mailConnectForm input{width:100%}
+.project-title-edit{display:block;width:100%;height:auto;min-height:52px;padding:3px 0;border:0;border-bottom:1px solid transparent;border-radius:0;background:transparent;color:var(--ink);outline-offset:4px}
+.project-title-edit:focus{border-bottom-color:var(--focus);outline:none}
 /* Project page */
 .project-page{max-width:1180px}
 .crumb{display:flex;gap:8px;align-items:center;color:var(--muted);margin-bottom:12px}
@@ -373,6 +403,9 @@ function validate(d) {
     ids.add(i.id);
     i.description = String(i.description || '');
     i.next = String(i.next || '');
+    i.archived = !!i.archived;
+    i.attachments = Array.isArray(i.attachments) ? i.attachments.filter(a => a && /^[0-9a-f]{32}$/.test(a.id) && typeof a.name === 'string') : [];
+    i.mailRefs = Array.isArray(i.mailRefs) ? i.mailRefs.filter(m => m && typeof m.id === 'string' && typeof m.subject === 'string') : [];
     i.links = Array.isArray(i.links) ? i.links.filter(x => typeof x === 'string') : [];
     i.related = Array.isArray(i.related) ? i.related.filter(x => typeof x === 'string') : [];
     i.createdAt = String(i.createdAt || today());
@@ -953,37 +986,112 @@ function bindMapGestures() {
 }
 
 /* Spaces use the existing user-defined areas. No migration or duplicate project data. */
+/* Spaces are lightweight views over existing projects, not a second data store.
+   Native HTML drag/drop keeps this offline and dependency-free. */
+let lastMove = null;
+function moveToSpace(id, targetRegion) {
+  const item = itemBy(id);
+  if (!item || !REGIONS.some(r => r.id === targetRegion) || item.region === targetRegion) return false;
+  lastMove = {id, from: item.region, to: targetRegion};
+  item.region = targetRegion;
+  item.updatedAt = now();
+  save();
+  showMoveUndo(item.title, regionOf(item).name);
+  return true;
+}
+function showMoveUndo(title, destination) {
+  let bar = document.getElementById('moveUndoBar');
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.id = 'moveUndoBar';
+    bar.setAttribute('role', 'status');
+    document.body.appendChild(bar);
+  }
+  bar.innerHTML = '<span>' + esc(title) + ' moved to ' + esc(destination) + '</span> <button type="button" id="undoSpaceMove">Undo</button>';
+  bar.hidden = false;
+  clearTimeout(showMoveUndo.timer);
+  showMoveUndo.timer = setTimeout(() => {bar.hidden = true; lastMove = null;}, 11000);
+}
+document.addEventListener('click', e => {
+  if (e.target.closest('#undoSpaceMove') && lastMove) {
+    const {id, from} = lastMove;
+    lastMove = null;
+    const item = itemBy(id);
+    if (item) {item.region = from; item.updatedAt = now(); save(); toast('Move undone.');}
+    document.getElementById('moveUndoBar')?.setAttribute('hidden', '');
+  }
+});
+document.addEventListener('keydown', e => {
+  if (!lastMove || !(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'z') return;
+  const target=e.target;
+  if (target?.matches?.('input,textarea,[contenteditable="true"]')) return;
+  e.preventDefault();
+  document.getElementById('undoSpaceMove')?.click();
+});
+const spaceChoice = (item, label = 'Move to space') => '<select data-space-move="' + esc(item.id) + '" aria-label="' + esc(label + ': ' + item.title) + '">' + REGIONS.map(r => '<option value="' + esc(r.id) + '" ' + (r.id === item.region ? 'selected' : '') + '>' + esc(r.name) + '</option>').join('') + '</select>';
 function renderSpaces() {
   const areas = REGIONS.map(r => {
-    const projects = data.items.filter(i => i.region === r.id && i.type !== 'interest');
+    const projects = data.items.filter(i => i.region === r.id && i.type !== 'interest' && !i.archived);
     const linkedNotes = data.notes.filter(n => projects.some(p => p.id === n.itemId)).length;
-    return `<button class="space-card" data-space-open="${esc(r.id)}" style="--space-accent:${esc(r.color || '#74828b')}"><span class="space-name">${esc(r.name)}</span><span class="muted tiny">${projects.length} project${projects.length === 1 ? '' : 's'} · ${linkedNotes} note${linkedNotes === 1 ? '' : 's'}</span><span class="space-arrow">Open space →</span></button>`;
+    return '<section class="space-card" data-space-drop="' + esc(r.id) + '" style="--space-accent:' + esc(r.color || '#74828b') + '">'
+      + '<button class="space-card-head" data-space-open="' + esc(r.id) + '"><span class="space-name">' + esc(r.name) + '</span><span class="muted tiny">' + projects.length + ' projects · ' + linkedNotes + ' notes</span><span class="space-arrow">Open space →</span></button>'
+      + '<div class="space-chips">' + projects.slice(0, 8).map(i => '<button draggable="true" data-space-drag="' + esc(i.id) + '" data-open="' + esc(i.id) + '" title="Drag to another space, or click to open">' + esc(i.title) + '</button>').join('') 
+      + (projects.length > 8 ? '<span class="muted tiny">+' + (projects.length - 8) + ' more</span>' : '') + '</div></section>';
   });
-  $('#page').innerHTML = head('Your spaces', 'Everything belonging to one area, together.', '<button data-topic-add>+ New space</button>')
-    + `<div class="space-grid">${areas.join('')}</div>`
-    + '<p class="muted tiny">Spaces use your existing areas. Renaming a space keeps its projects and notes connected.</p>';
+  $('#page').innerHTML = head('Your spaces', 'Open a space, or drag projects between spaces.', '<button data-topic-add>+ New space</button>')
+    + '<div class="space-grid">' + areas.join('') + '</div>'
+    + '<p class="muted tiny">All moves are reversible. Your linked notes and resources move with their project.</p>';
 }
 function renderSpace() {
   const region = REGIONS.find(r => r.id === spaceRegion);
   if (!region) return go('spaces');
-  const entries = data.items.filter(i => i.region === region.id && i.type !== 'interest');
+  const entries = data.items.filter(i => i.region === region.id && i.type !== 'interest' && !i.archived);
   const notes = data.notes.filter(n => entries.some(i => i.id === n.itemId)).sort(byNewest('updatedAt'));
-  const interests = data.items.filter(i => i.region === region.id && i.type === 'interest');
-  const linkedIds = new Set(entries.map(i => i.id));
-  $('#page').innerHTML = `<div class="crumb"><button data-nav="spaces">Spaces</button><span>/</span><span>${esc(region.name)}</span></div>`
-    + head(esc(region.name), `${entries.length} projects · ${notes.length} connected notes`, `<button data-topic-rename="${esc(region.id)}">Rename space</button> <button class="primary" data-space-new="${esc(region.id)}">+ Project</button>`)
-    + `<div class="space-workspace"><section class="panel"><h2>Projects</h2><div class="project-list">${entries.map(i => `<button class="project-row" data-open="${esc(i.id)}"><div class="project-main"><strong>${esc(i.title)}</strong><span class="tiny muted">${esc(i.type)} · ${esc(i.status)}</span></div><div class="project-next">${esc(i.next || 'Open to add context, notes and next steps')}</div><span class="tiny muted">Open →</span></button>`).join('') || '<p class="muted">No projects here yet.</p>'}</div></section>`
-    + `<section class="panel"><h2>Linked notes</h2><div class="extra-list">${notes.map(n => `<div class="extra-row"><div><strong>${esc(n.title || 'Untitled note')}</strong><p class="muted tiny">${esc(itemBy(n.itemId)?.title || '')}</p></div><button data-open="${esc(n.itemId)}">Open project</button></div>`).join('') || '<p class="muted">Notes connected to projects in this space will appear here.</p>'}</div></section>`
-    + `<section class="panel"><h2>Interests</h2><div class="extra-list">${interests.map(i => `<div class="extra-row"><strong>${esc(i.title)}</strong><button data-open="${esc(i.id)}">Open</button></div>`).join('') || '<p class="muted">No interests in this space.</p>'}</div></section></div>`;
+  const interests = data.items.filter(i => i.region === region.id && i.type === 'interest' && !i.archived);
+  $('#page').innerHTML = '<div class="crumb"><button data-nav="spaces">Spaces</button><span>/</span><span>' + esc(region.name) + '</span></div>'
+    + head(esc(region.name), entries.length + ' projects · ' + notes.length + ' connected notes', '<button data-topic-rename="' + esc(region.id) + '">Rename space</button> <button class="primary" data-space-new="' + esc(region.id) + '">+ Project</button>')
+    + '<div class="space-workspace"><section class="panel"><h2>Projects</h2><div class="project-list">' + (entries.map(i => '<div class="space-entry"><button class="project-row" data-open="' + esc(i.id) + '"><div class="project-main"><strong>' + esc(i.title) + '</strong><span class="tiny muted">' + esc(i.type) + ' · ' + esc(i.status) + '</span></div><div class="project-next">' + esc(i.next || 'Open to add context, notes and next steps') + '</div></button>' + spaceChoice(i) + '</div>').join('') || '<p class="muted">No projects here yet.</p>') + '</div></section>'
+    + '<section class="panel"><h2>Linked notes</h2><div class="extra-list">' + (notes.map(n => '<div class="extra-row"><div><strong>' + esc(n.title || 'Untitled note') + '</strong><p class="muted tiny">' + esc(itemBy(n.itemId)?.title || '') + '</p></div><button data-open="' + esc(n.itemId) + '">Open project</button></div>').join('') || '<p class="muted">Notes connected to projects in this space will appear here.</p>') + '</div></section>'
+    + '<section class="panel"><h2>Interests</h2><div class="extra-list">' + (interests.map(i => '<div class="extra-row"><strong>' + esc(i.title) + '</strong>' + spaceChoice(i) + '<button data-open="' + esc(i.id) + '">Open</button></div>').join('') || '<p class="muted">No interests in this space.</p>') + '</div></section></div>';
 }
+$('#content').addEventListener('dragstart', e => {
+  const chip = e.target.closest('[data-space-drag]');
+  if (!chip || !e.dataTransfer) return;
+  e.dataTransfer.effectAllowed = 'move';
+  e.dataTransfer.setData('text/plain', chip.dataset.spaceDrag);
+  chip.classList.add('space-dragging');
+});
+$('#content').addEventListener('dragover', e => {
+  const target = e.target.closest('[data-space-drop]');
+  if (!target || !e.dataTransfer?.types.includes('text/plain')) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'move';
+  document.querySelectorAll('.space-drop-active').forEach(n => n.classList.remove('space-drop-active'));
+  target.classList.add('space-drop-active');
+});
+$('#content').addEventListener('dragleave', e => {
+  const target = e.target.closest('[data-space-drop]');
+  if (target && !target.contains(e.relatedTarget)) target.classList.remove('space-drop-active');
+});
+$('#content').addEventListener('dragend', () => {
+  document.querySelectorAll('.space-drop-active,.space-dragging').forEach(n => n.classList.remove('space-drop-active', 'space-dragging'));
+});
+$('#content').addEventListener('drop', e => {
+  const target = e.target.closest('[data-space-drop]');
+  if (!target || !e.dataTransfer) return;
+  e.preventDefault();
+  const id = e.dataTransfer.getData('text/plain');
+  if (id && itemBy(id)) moveToSpace(id, target.dataset.spaceDrop);
+  document.querySelectorAll('.space-drop-active').forEach(n => n.classList.remove('space-drop-active'));
+});
 
 function renderItems(type) {
   const all = data.items.filter(i => type === 'project' ? i.type !== 'interest' : i.type === 'interest'),
-    items = all.filter(i => (filter === 'All' || i.status === filter) && (type !== 'project' || projectRegion === 'All' || i.region === projectRegion)
+    items = all.filter(i => (filter === 'Archived' ? i.archived : !i.archived && (filter === 'All' || i.status === filter)) && (type !== 'project' || projectRegion === 'All' || i.region === projectRegion)
       && (type !== 'project' || [i.title, i.next, i.description].join(' ').toLowerCase().includes(projectSearch.toLowerCase()))),
     projectRows = items.map(i => `<button class="project-row" data-open="${esc(i.id)}"><div class="project-main"><strong>${esc(i.title)}</strong><span class="tiny muted">${esc(regionOf(i).name)} · ${esc(i.type)}</span></div><div class="project-next"><span>${esc(i.next || 'No next action set')}</span><span class="tiny muted">Last activity: ${esc(ago(lastActivity(i).at))}</span></div><div class="project-side">${chip(i.status)}<span class="tiny muted">Open →</span></div></button>`).join('');
   $('#page').innerHTML = head(type === 'project' ? 'Your projects' : 'Your interests', type === 'project' ? 'Statuses, next actions and recent activity in one place.' : 'A space for things you enjoy, without turning them into work.', `<button class="primary" data-new="${type}">＋ ${type === 'project' ? 'Project' : 'Interest'}</button>`)
-    + `<div class="filters">${['All', ...new Set(all.map(i => i.status))].map(s => `<button data-filter="${esc(s)}" class="${filter === s ? 'selected' : ''}">${esc(s)}</button>`).join('')}</div>`
+    + `<div class="filters">${['All', ...new Set(all.filter(i => !i.archived).map(i => i.status)), 'Archived'].map(s => `<button data-filter="${esc(s)}" class="${filter === s ? 'selected' : ''}">${esc(s)}</button>`).join('')}</div>`
     + (type === 'project' ? `<div class="project-controls"><input id="projectSearch" placeholder="Search projects and next actions" aria-label="Search projects" value="${esc(projectSearch)}"><select id="projectRegion" aria-label="Filter projects by area"><option value="All">All areas</option>${REGIONS.map(r => `<option value="${esc(r.id)}" ${projectRegion === r.id ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select><span class="muted tiny">${items.length} of ${all.length}</span></div><div class="project-list">${projectRows}</div>` : `<div class="cards">${items.map(itemCard).join('')}</div>`)
     + (!items.length ? '<div class="empty">No matching entries. Try another filter.</div>' : '');
   if (type === 'project') {
@@ -1005,11 +1113,11 @@ function renderDetail() {
   const notes = data.notes.filter(n => n.itemId === i.id).sort(byNewest('updatedAt')),
     events = data.events.filter(e => e.itemId === i.id).sort(byNewest('date')),
     related = relatedOf(i), extraLinked = data.connections.filter(c => c.a === i.id || c.b === i.id).map(c => ({target:mapRecord(c.a === i.id ? c.b : c.a), label:c.label})).filter(x => x.target && !related.some(r => r.id === x.target.id)), back = i.type === 'interest' ? 'interests' : 'projects';
-  $('#page').innerHTML = `<div class="project-page"><div class="crumb"><button class="quiet" data-nav="${back}">${i.type === 'interest' ? 'Interests' : 'Projects'}</button><span>/</span><span>${esc(i.title)}</span></div><header class="project-header"><div class="row between"><span class="eyebrow">${esc(regionOf(i).name)} / ${esc(i.type)}</span><div class="row"><button data-locate="${esc(i.id)}">View on map</button><button data-edit="${esc(i.id)}">Edit details</button></div></div><h1 class="project-title">${esc(i.title)}</h1><div class="row">${chip(i.status)}<span class="tiny muted">Updated ${esc(i.updatedAt.slice(0, 10))}</span></div></header>`
+  $('#page').innerHTML = `<div class="project-page"><div class="crumb"><button class="quiet" data-nav="${back}">${i.type === 'interest' ? 'Interests' : 'Projects'}</button><span>/</span><span>${esc(i.title)}</span></div><header class="project-header"><div class="row between"><span class="eyebrow">${esc(regionOf(i).name)} / ${esc(i.type)}</span><div class="row"><button data-locate="${esc(i.id)}">View on map</button><button data-item-archive="${esc(i.id)}">${i.archived ? 'Restore' : 'Archive'}</button><button data-edit="${esc(i.id)}">Edit details</button></div></div><input class="project-title project-title-edit" type="text" maxlength="120" data-inline-item="${esc(i.id)}" data-field="title" value="${esc(i.title)}" aria-label="Rename project inline"><div class="row">${chip(i.status)}<span class="tiny muted">Updated ${esc(i.updatedAt.slice(0, 10))}</span></div></header>`
     + `<div class="project-columns"><div class="project-body"><section class="project-section"><div class="row between section-head"><h2>Context & overview</h2><button class="quiet" data-edit="${esc(i.id)}">Edit</button></div><textarea class="inline-body" data-inline-item="${esc(i.id)}" data-field="description" placeholder="What's this about? Why does it matter? Where are we now? Add useful background here…" aria-label="Project context">${esc(i.description)}</textarea></section>`
     + `<section class="project-section"><div class="row between section-head"><h2>Notes <span class="muted tiny">${notes.length}</span></h2><button class="primary" data-note-new="${esc(i.id)}">+ New note</button></div>${notes.map(n => `<div class="project-note"><div class="row between"><input class="inline-title" data-inline-note="${esc(n.id)}" data-field="title" aria-label="Note title" value="${esc(n.title)}"><button class="quiet" data-note-edit="${esc(n.id)}" aria-label="Edit note">⋯</button></div><textarea class="inline-body" data-inline-note="${esc(n.id)}" data-field="body" aria-label="Note body">${esc(n.body)}</textarea><div class="tiny muted" style="margin-top:8px">${esc(String(n.updatedAt || n.createdAt || '').slice(0, 10))}</div></div>`).join('') || '<div class="empty">No notes yet. Use this space for research, rough thoughts and plans.</div>'}</section>`
     + `<section class="project-section"><div class="row between section-head"><h2>Decisions & updates</h2><button data-event-new="${esc(i.id)}">+ Add update</button></div>${events.map(e => `<div class="project-note"><div class="tiny muted">${esc(e.date)} · ${esc(e.kind)}</div><div class="row between"><h3>${esc(e.title)}</h3><button class="quiet" data-event-edit="${esc(e.id)}">Edit</button></div><p class="project-text">${esc(e.body)}</p></div>`).join('') || '<div class="empty">No updates recorded.</div>'}</section></div>`
-    + `<aside class="project-meta"><div class="stack"><h3>Next direction</h3><textarea class="inline-body" data-inline-item="${esc(i.id)}" data-field="next" placeholder="What comes next?" aria-label="Next direction">${esc(i.next)}</textarea><button class="quiet" data-edit="${esc(i.id)}">Edit next direction</button></div><div class="stack"><div class="row between"><h3>Resources & chats</h3><button class="quiet tiny" data-edit="${esc(i.id)}">Edit</button></div><div class="linkslist">${linkList(i.links) || '<span class="tiny muted">Add useful links, including ChatGPT conversation share links, in Edit details.</span>'}</div></div><div class="stack"><h3>Connected entries</h3><div class="linkslist">${related.map(x => `<button data-open="${esc(x.id)}">↗ ${esc(x.title)}</button>`).join('') + extraLinked.map(x => `<button data-locate="${esc(x.target.id)}">↗ ${esc(x.target.title)}${x.label ? ' · '+esc(x.label) : ''}</button>`).join('') || '<span class="tiny muted">No connections yet</span>'}</div><button class="quiet" data-locate="${esc(i.id)}">Manage connections on map</button></div></aside></div></div>`;
+    + `<aside class="project-meta"><div class="stack"><h3>Next direction</h3><textarea class="inline-body" data-inline-item="${esc(i.id)}" data-field="next" placeholder="What comes next?" aria-label="Next direction">${esc(i.next)}</textarea><button class="quiet" data-edit="${esc(i.id)}">Edit next direction</button></div><div class="stack"><div class="row between"><h3>Resources & chats</h3><button class="quiet tiny" data-edit="${esc(i.id)}">Edit</button></div><div class="linkslist">${i.links.map((url, index) => `<div class="resource-entry">${extLink(new URL(safeLink(url) || 'https://invalid.local/').hostname || url, url)}<button type="button" class="quiet" data-resource-remove="${esc(i.id)}" data-resource-index="${index}" aria-label="Remove link">×</button></div>`).join('') || '<span class="tiny muted">No links yet.</span>'}</div><form class="resource-add" data-resource-form="${esc(i.id)}"><input type="url" name="url" placeholder="Paste URL to save" aria-label="Add resource link" required><button type="submit">Add link</button></form></div><div class="stack"><h3>Files</h3><p class="tiny muted">Files stay on this Mac, outside JSON exports and GitHub. Up to 15 MB each.</p><input type="file" data-attachment-file="${esc(i.id)}" aria-label="Attach a file to project"><div class="linkslist">${(i.attachments || []).map(a => `<div class="resource-entry"><button data-attachment-open="${esc(a.id)}" aria-label="Open ${esc(a.name)}">${esc(a.name)}</button><button class="quiet" data-attachment-delete="${esc(a.id)}" data-attachment-item="${esc(i.id)}" aria-label="Remove ${esc(a.name)}">×</button></div>`).join('') || '<span class="tiny muted">No files attached yet.</span>'}</div></div><div class="stack"><h3>Related emails <span class="muted tiny">${(i.mailRefs||[]).length}</span></h3><div class="linkslist">${(i.mailRefs||[]).map(m=>`<button data-mail-thread="${esc(m.id)}">✉ ${esc(m.subject)}</button>`).join('') || '<span class="tiny muted">Link messages from the Mail section to find them here.</span>'}</div></div><div class="stack"><h3>Connected entries</h3><div class="linkslist">${related.map(x => `<button data-open="${esc(x.id)}">↗ ${esc(x.title)}</button>`).join('') + extraLinked.map(x => `<button data-locate="${esc(x.target.id)}">↗ ${esc(x.target.title)}${x.label ? ' · '+esc(x.label) : ''}</button>`).join('') || '<span class="tiny muted">No connections yet</span>'}</div><button class="quiet" data-locate="${esc(i.id)}">Manage connections on map</button></div></aside></div></div>`;
 }
 
 /* A quiet landing zone for uncategorised material. All changes are explicit. */
@@ -1035,7 +1143,7 @@ function renderInbox() {
 
 function renderNotes() {
   const notes = [...data.notes].sort(byNewest('updatedAt'));
-  $('#page').innerHTML = head('Your notebook', 'Write anything and connect it to your other records.', '<button class="primary" data-note-new="">＋ Note</button>') + `<div class="notegrid">${notes.map(noteCard).join('')}</div>${!notes.length ? '<div class="empty">Your notebook is empty.</div>' : ''}`;
+  $('#page').innerHTML = head('Your notebook', 'Write anything and connect it to your other records.', '<button class="primary" data-note-new="">＋ Note</button>') + `<div class="notegrid">${notes.map(n => `<div class="note-container">${noteCard(n)}<label class="tiny muted">Project <select data-note-project="${esc(n.id)}" aria-label="Move note to project">${opts([['', 'Unlinked / inbox'], ...data.items.map(i => [i.id, i.title])], n.itemId || '')}</select></label></div>`).join('')}</div>${!notes.length ? '<div class="empty">Your notebook is empty.</div>' : ''}`;
 }
 
 function renderSticky() {
@@ -1059,12 +1167,96 @@ function renderDirection() {
     + `<div class="panel stack"><div class="eyebrow">Active work by area · ${active.length} entries</div>${REGIONS.map(r => { const matching = active.filter(i => i.region === r.id); return matching.length ? `<div class="row between"><span>${esc(r.name)}</span><span class="muted tiny">${matching.length} entries</span></div>` : ''; }).join('')}<p class="muted tiny">An overview of what is in progress, not a productivity score.</p></div>`;
 }
 
-function renderMail() {
-  const accounts = data.settings.mail;
-  $('#page').innerHTML = head('Mail', 'Your email accounts in one place. Each opens that inbox in your browser.', '<button data-nav="appearance">Edit accounts</button>')
-    + `<div class="columns"><section class="card"><div class="kicker">Your accounts</div><div class="linkrows" style="margin-top:6px">${accounts.map(a => safeLink(a.url) ? `<a href="${esc(safeLink(a.url))}" target="_blank" rel="noopener noreferrer"><span>${esc(a.name)}</span><span class="muted">Open ↗</span></a>` : `<a href="#" data-nav="appearance"><span>${esc(a.name)}</span><span class="muted">Add a web address</span></a>`).join('') || '<p class="muted">No accounts yet.</p>'}</div><p class="info">Atlas never asks for or stores your email passwords. These links go to the official websites.</p></section>`
-    + `<section class="card"><div class="kicker">Not built yet</div><h2 style="margin:6px 0 8px">Messages inside Atlas</h2><p class="muted" style="margin:0">Showing your emails here needs a secure sign-in to Google and Microsoft. That is being researched and will only be switched on once it works and has been tested. Your workspace stays on this Mac either way.</p></section></div>`;
+// Optional local read-only integration through Mailspring's open MCP protocol.
+async function atlasMailRequest(path, method='GET', body=null) {
+  const response = await fetch('/mail/'+path, {
+    method, headers:{'X-Atlas-Session':window.ATLAS_SESSION, ...(body ? {'Content-Type':'application/json'} : {})},
+    ...(body ? {body:JSON.stringify(body)} : {})
+  });
+  if (response.status===204) return {};
+  const value=await response.json();
+  if (!response.ok) throw Error(value.error || 'Mail integration failed');
+  return value;
 }
+function mailValue(result) {
+  const content=result?.structuredContent ?? result?.content ?? result;
+  if (Array.isArray(content)) {
+    const blocks=content.filter(x=>x?.type==='text' && typeof x.text==='string').map(x=>x.text);
+    if (blocks.length) {try{return JSON.parse(blocks[0])}catch{return blocks.join('\n').slice(0,12000)}}
+  }
+  return content;
+}
+let pendingMailThread = '', lastMailList = null;
+function renderMailThread(result) {
+  const target=$('#mailResults');if(!target)return;
+  const value=mailValue(result);
+  if (!value || typeof value!=='object' || !Array.isArray(value.messages)) {
+    target.textContent=typeof value==='string' ? value : JSON.stringify(value,null,2);
+    return;
+  }
+  const plain=html=>String(html||'').replace(/<br\s*\/?\s*>/gi,'\n').replace(/<\/p\s*>/gi,'\n\n').replace(/<[^>]+>/g,' ').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').slice(0,45000);
+  const sender=m=>Array.isArray(m.from) ? m.from.map(x=>x.name||x.email).join(', ') : String(m.from?.email || m.from || '');
+  target.innerHTML='<button data-mail-back>← Back to results</button><h2>'+esc(value.subject||value.title||'Conversation')+'</h2>'
+    +value.messages.map(m=>'<article class="mail-message"><div class="row between"><strong>'+esc(sender(m))+'</strong><span class="tiny muted">'+esc(String(m.date||''))+'</span></div><pre>'+esc(plain(m.body||m.snippet))+'</pre></article>').join('');
+}
+function renderMailResult(result) {
+  lastMailList=result;
+  const target=$('#mailResults');
+  if (!target) return;
+  const value=mailValue(result);
+  const list=Array.isArray(value) ? value : (value && typeof value==='object' ? ['threads','messages','accounts','results','items'].map(k=>value[k]).find(Array.isArray) : null);
+  if (!list) {
+    target.textContent=typeof value==='string' ? value.slice(0,12000) : JSON.stringify(value,null,2).slice(0,12000);
+    return;
+  }
+  target.innerHTML=list.slice(0,50).map(row=>{
+    const title=String(row.subject || row.title || row.name || row.email || 'Mail item');
+    const summary=String(row.snippet || row.preview || row.bodyPreview || row.from?.email || row.from || '');
+    const id=row.id || row.threadId || row.thread_id;
+    return '<div class="extra-row"><div><strong>'+esc(title)+'</strong><p class="muted tiny">'+esc(summary.slice(0,220))+'</p></div>'
+      +(id ? '<div class="row"><select data-mail-link="'+esc(String(id))+'" data-mail-subject="'+esc(title.slice(0,150))+'" aria-label="Link email to a project"><option value="">Link to project…</option>'+data.items.filter(i=>i.type!=='interest').map(i=>'<option value="'+esc(i.id)+'">'+esc(i.title)+'</option>').join('')+'</select><button data-mail-thread="'+esc(String(id))+'">Read</button></div>' : '')+'</div>';
+  }).join('') || 'No messages found.';
+}
+async function loadMailBridge() {
+  const target=$('#mailBridge'); if (!target || !window.ATLAS_SESSION) return;
+  try {
+    const state=await atlasMailRequest('status');
+    target.innerHTML=state.connected
+      ? '<p class="muted tiny">Connected locally through Mailspring. Read-only access; no emails are stored in Atlas.</p><div class="row"><form id="mailSearchForm" class="row" style="flex:1"><input name="query" placeholder="Search both inboxes" aria-label="Search emails" style="flex:1" required><button type="submit">Search</button></form><button data-mail-recent>Recent mail</button><button data-mail-disconnect>Disconnect</button></div><div id="mailResults" class="mail-results" aria-live="polite"></div>'
+      : '<p class="muted tiny">Optional free integration: connect Gmail and Outlook in Mailspring, then enable its MCP Server (Read Only). Atlas connects only to its local server.</p><form id="mailConnectForm" class="stack"><label>Local MCP port<input name="port" type="number" min="1024" max="65535" value="'+state.port+'" required></label><label>Bearer token<input name="token" type="password" autocomplete="off" required placeholder="Paste from Mailspring → Preferences → MCP Server"></label><button class="primary" type="submit">Connect local email</button></form><p class="muted tiny"><a href="https://www.getmailspring.com/docs/connect-ai-assistants-with-mcp" target="_blank" rel="noopener noreferrer">Mailspring setup instructions ↗</a>. Your token stays in a private local settings file, never in Atlas exports.</p>';
+    if (state.connected && pendingMailThread) {
+      const id=pendingMailThread; pendingMailThread='';
+      const results=$('#mailResults');if(results)results.textContent='Loading linked email…';
+      atlasMailRequest('read','POST',{tool:'get_thread',args:{id}}).then(renderMailThread).catch(e=>{if($('#mailResults'))$('#mailResults').textContent=e.message});
+    }
+  } catch(e) {target.textContent='Mail connection unavailable: '+e.message;}
+}
+function renderMail() {
+  const accounts=data.settings.mail;
+  $('#page').innerHTML=head('Mail','Your accounts, with optional unified local access.','<button data-nav="appearance">Edit accounts</button>')
+    +'<section class="panel stack"><h2>Unified inbox</h2><div id="mailBridge">Checking local connection…</div></section>'
+    +'<section class="panel stack" style="margin-top:16px"><h2>Open in browser</h2><div class="linkrows">'+accounts.map(a=>safeLink(a.url)
+      ? '<a href="'+esc(safeLink(a.url))+'" target="_blank" rel="noopener noreferrer">'+esc(a.name)+' ↗</a>'
+      : '<span class="muted">'+esc(a.name)+' · Add a URL in Settings</span>').join('')+'</div></section>';
+  if (window.ATLAS_SESSION) loadMailBridge();
+  else $('#mailBridge').textContent='Mail integration requires Atlas Desktop. Browser shortcuts remain available.';
+}
+$('#content').addEventListener('submit', async e => {
+  if (!['mailConnectForm','mailSearchForm'].includes(e.target.id)) return;
+  e.preventDefault();
+  const form=e.target;const data=new FormData(form);
+  try {
+    if (form.id==='mailConnectForm') {
+      const btn=form.querySelector('button');btn.disabled=true;btn.textContent='Connecting…';
+      await atlasMailRequest('config','POST',{port:Number(data.get('port')),token:String(data.get('token')||'')});
+      await loadMailBridge();
+      toast('Local mail connected.');
+    } else {
+      const result=$('#mailResults');result.textContent='Searching…';
+      renderMailResult(await atlasMailRequest('read','POST',{tool:'search_mail',args:{query:String(data.get('query')||'')}}));
+    }
+  } catch(err) {toast('Mail: '+err.message); if(form.id==='mailConnectForm') loadMailBridge(); else $('#mailResults').textContent=err.message;}
+});
 
 function renderBookmarks() {
   $('#page').innerHTML = head('Bookmarks', 'Keep useful websites. Set Home shortcuts in Settings.', '<button class="primary" data-extra-new="bookmarks">+ Add bookmark</button>')
@@ -1211,15 +1403,22 @@ function renderSync() {
 
 function renderSearch() {
   const q = query.toLowerCase().trim(), match = (...v) => v.join(' ').toLowerCase().includes(q),
-    items = data.items.filter(i => match(i.title, i.description, i.next, regionOf(i).name, i.status, ...i.links)),
-    notes = data.notes.filter(n => match(n.title, n.body)),
+    items = data.items.filter(i => match(i.title, i.description, i.next, regionOf(i).name, i.status, ...i.links, ...(i.mailRefs||[]).map(m=>m.subject), ...(i.attachments||[]).map(a=>a.name))),
+    notes = data.notes.filter(n => match(n.title, n.body, itemBy(n.itemId)?.title || '')),
     papers = stickies().filter(n => match(n.title, n.body, ...n.tasks.map(t => t.text))),
     events = data.events.filter(e => match(e.title, e.body, e.kind, e.date)),
-    total = items.length + notes.length + papers.length + events.length;
-  $('#page').innerHTML = head(`Results for “${esc(query.trim())}”`, `${total} matches`, '<button data-clear-search>Clear search</button>') + `<div class="cards">${items.map(itemCard).join('')}</div>`
+    books = data.library.filter(b => match(b.title, b.author, b.category, b.body, b.status)),
+    shows = data.media.filter(m => match(m.title, m.category, m.body, m.status)),
+    bookmarks = data.bookmarks.filter(b => match(b.title, b.category, b.body, b.url)),
+    total = items.length + notes.length + papers.length + events.length + books.length + shows.length + bookmarks.length;
+  $('#page').innerHTML = head('Results for “' + esc(query.trim()) + '”', total + ' matches across your workspace', '<button data-clear-search>Clear search</button>')
+    + (items.length ? '<h2>Projects & interests</h2><div class="cards">' + items.map(itemCard).join('') + '</div>' : '')
     + (notes.length ? '<h2>Notes</h2><div class="notegrid">' + notes.map(noteCard).join('') + '</div>' : '')
-    + (papers.length ? '<h2>Sticky notes</h2>' + papers.map(n => `<button class="listrow quiet" style="width:100%;text-align:left" data-find-paper="${esc(n.id)}">${esc(n.title || n.body.slice(0, 60) || 'Untitled sticky')} ↗</button>`).join('') : '')
-    + (events.length ? '<h2>Decisions & updates</h2>' + events.map(e => `<button class="listrow quiet" style="width:100%;text-align:left" data-event-edit="${esc(e.id)}">${esc(e.title)} ↗</button>`).join('') : '')
+    + (books.length ? '<h2>Books</h2><div class="extra-list">' + books.map(b => '<div class="extra-row"><div><strong>' + esc(b.title) + '</strong><p class="muted tiny">' + esc(b.author || '') + ' · ' + esc(b.category || '') + '</p></div><button data-extra-edit="library:' + esc(b.id) + '">Open</button></div>').join('') + '</div>' : '')
+    + (shows.length ? '<h2>TV & media</h2><div class="extra-list">' + shows.map(m => '<div class="extra-row"><div><strong>' + esc(m.title) + '</strong><p class="muted tiny">' + esc(m.category || '') + ' · ' + esc(m.status) + '</p></div><button data-media-edit="' + esc(m.id) + '">Open</button></div>').join('') + '</div>' : '')
+    + (bookmarks.length ? '<h2>Bookmarks</h2><div class="extra-list">' + bookmarks.map(b => '<div class="extra-row"><div><strong>' + esc(b.title) + '</strong><p class="muted tiny">' + esc(b.url || '') + '</p></div><button data-extra-edit="bookmarks:' + esc(b.id) + '">Open</button></div>').join('') + '</div>' : '')
+    + (papers.length ? '<h2>Sticky notes</h2>' + papers.map(n => '<button class="listrow quiet" style="width:100%;text-align:left" data-find-paper="' + esc(n.id) + '">' + esc(n.title || n.body.slice(0, 60) || 'Untitled sticky') + ' ↗</button>').join('') : '')
+    + (events.length ? '<h2>Decisions & updates</h2>' + events.map(e => '<button class="listrow quiet" style="width:100%;text-align:left" data-event-edit="' + esc(e.id) + '">' + esc(e.title) + ' ↗</button>').join('') : '')
     + (!total ? '<div class="empty">No matches.</div>' : '');
 }
 function findPaper(id) {
@@ -1632,6 +1831,50 @@ $('#content').addEventListener('click', e => {
   }
   else if (d.locate) { selected = d.locate; const rec = mapRecord(selected); if (rec) mapKinds.add(rec.kind); go('map'); }
   else if (d.open) showItem(d.open);
+  else if (d.attachmentOpen) {
+    if (!/^[0-9a-f]{32}$/.test(d.attachmentOpen)) return;
+    if (window.webkit?.messageHandlers?.atlasOpenAttachment) {
+      window.webkit.messageHandlers.atlasOpenAttachment.postMessage(d.attachmentOpen);
+    } else {
+      fetch('/attachment/'+d.attachmentOpen,{headers:{'X-Atlas-Session':window.ATLAS_SESSION}})
+        .then(r=>{if(!r.ok)throw Error('File unavailable');return r.blob()})
+        .then(blob=>{const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='attachment';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000)})
+        .catch(e=>toast(e.message));
+    }
+  }
+  else if (d.attachmentDelete) {
+    if (!confirm('Permanently remove this attached file?')) return;
+    const i=itemBy(d.attachmentItem);
+    if (!i || !i.attachments.some(a=>a.id===d.attachmentDelete)) return;
+    fetch('/attachment/'+d.attachmentDelete,{method:'DELETE',headers:{'X-Atlas-Session':window.ATLAS_SESSION}})
+      .then(r=>{if(!r.ok)throw Error('File could not be removed');i.attachments=i.attachments.filter(a=>a.id!==d.attachmentDelete);save()})
+      .catch(e=>toast(e.message));
+  }
+  else if ('mailRecent' in d) {
+    const target=$('#mailResults'); if (target) target.textContent='Loading…';
+    atlasMailRequest('read','POST',{tool:'search_mail',args:{query:'in:inbox'}}).then(renderMailResult).catch(e=>{if(target)target.textContent=e.message});
+  }
+  else if (d.mailThread) {
+    if (page !== 'mail') {pendingMailThread=d.mailThread; go('mail');}
+    else {
+      const target=$('#mailResults'); if (target) target.textContent='Loading thread…';
+      atlasMailRequest('read','POST',{tool:'get_thread',args:{id:d.mailThread}}).then(renderMailThread).catch(e=>{if(target)target.textContent=e.message});
+    }
+  }
+  else if ('mailBack' in d) { if(lastMailList)renderMailResult(lastMailList); else $('#mailResults').textContent='Search or open recent mail.'; }
+  else if ('mailDisconnect' in d) {
+    atlasMailRequest('config','DELETE').then(loadMailBridge).catch(e=>toast(e.message));
+  }
+  else if (d.resourceRemove) {
+    const i = itemBy(d.resourceRemove), index = Number(d.resourceIndex);
+    if (i && Number.isInteger(index) && index >= 0 && index < i.links.length) {
+      i.links.splice(index, 1); i.updatedAt = now(); save(); toast('Resource removed.');
+    }
+  }
+  else if (d.itemArchive) {
+    const i = itemBy(d.itemArchive);
+    if (i) { i.archived = !i.archived; i.updatedAt = now(); save(); toast(i.archived ? 'Archived. Find it under All projects → Archived.' : 'Restored.'); }
+  }
   else if (d.edit) editItem(d.edit);
   else if (d.new) editItem(null, d.new);
   else if (d.filter) { filter = d.filter; render(); }
@@ -1718,8 +1961,44 @@ $('#content').addEventListener('input', e => {
     el.style.height = Math.max(70, el.scrollHeight) + 'px';
   }
 });
+$('#content').addEventListener('submit', e => {
+  const form = e.target.closest('form[data-resource-form]');
+  if (!form) return;
+  e.preventDefault();
+  const item = itemBy(form.dataset.resourceForm), url = String(new FormData(form).get('url') || '').trim();
+  if (!item || !safeLink(url)) return toast('Paste a valid https:// or http:// link.');
+  if (item.links.includes(url)) return toast('This link is already saved.');
+  item.links.push(url);
+  item.updatedAt = now();
+  save();
+  toast('Link added.');
+});
 $('#content').addEventListener('change', e => {
   const el = e.target, d = el.dataset;
+  if (d.mailLink) {
+    const i=itemBy(el.value), id=d.mailLink, subject=String(el.dataset.mailSubject||'Email').slice(0,150);
+    if (i && id.length<=200) {
+      i.mailRefs=i.mailRefs||[];
+      if (!i.mailRefs.some(m=>m.id===id)) {
+        i.mailRefs.push({id,subject,createdAt:now()});
+        i.updatedAt=now();data.updatedAt=now();persist(true);
+        toast('Email linked to '+i.title);
+      } else toast('Already linked to this project.');
+    }
+    el.value='';return;
+  }
+  if (d.attachmentFile) {
+    const i=itemBy(d.attachmentFile), file=el.files?.[0];
+    if (!i || !file) return;
+    if (file.size>15000000) return toast('Please use a file under 15 MB.');
+    fetch('/attachment',{method:'POST',headers:{'X-Atlas-Session':window.ATLAS_SESSION,'X-Atlas-Filename':encodeURIComponent(file.name),'Content-Type':'application/octet-stream'},body:file})
+      .then(r=>{if(!r.ok)throw Error('Could not attach file');return r.json()})
+      .then(a=>{i.attachments=i.attachments || [];i.attachments.push(a);i.updatedAt=now();save();toast('File attached.')})
+      .catch(e=>toast(e.message));
+    return;
+  }
+  if (d.spaceMove) { moveToSpace(d.spaceMove, el.value); return; }
+  if (d.noteProject) { const n = data.notes.find(x => x.id === d.noteProject); if (n) { n.itemId = el.value; n.updatedAt = now(); save(); toast('Note moved.'); } return; }
   if (d.inboxNote) { const n = data.notes.find(x => x.id === d.inboxNote); if (n && itemBy(el.value)) { n.itemId = el.value; n.updatedAt = now(); save(); toast('Note organised.'); } return; }
   if (d.inboxArea) { const i = itemBy(d.inboxArea); if (i && REGIONS.some(r => r.id === el.value)) { i.region = el.value; i.updatedAt = now(); save(); toast('Entry organised.'); } return; }
   if (d.mediaGenre) { const n = data.media.find(x => x.id === d.mediaGenre); if (n && el.value && el.value.length <= 80) { n.category = el.value; save(); toast('Genre updated.'); } return; }

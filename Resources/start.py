@@ -1,7 +1,8 @@
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from pathlib import Path
 import json, secrets, webbrowser, os, sqlite3, datetime, argparse, fcntl, sys, shutil
-from urllib.parse import urlsplit, parse_qs
+from urllib.parse import urlsplit, parse_qs, unquote
+import re, mimetypes
 root=Path(__file__).resolve().parent
 parser=argparse.ArgumentParser();parser.add_argument('--no-browser',action='store_true');parser.add_argument('--port',type=int,default=8765);args=parser.parse_args()
 os.umask(0o077)
@@ -40,6 +41,7 @@ if wallpaper_source.is_file() and not wallpaper_backup.exists():
  os.chmod(wallpaper_backup,0o600)
 token=secrets.token_urlsafe(32)
 wallpaper=home/'wallpaper.bin'
+attachments_dir=home/'attachments';attachments_dir.mkdir(mode=0o700,exist_ok=True)
 def valid_wallpaper(content, mime):
  return ((mime=='image/png' and content.startswith(b'\x89PNG\r\n\x1a\n')) or
          (mime=='image/jpeg' and content.startswith(b'\xff\xd8\xff')) or
@@ -48,11 +50,147 @@ def wallpaper_mime(content):
  for typ in ('image/png','image/jpeg','image/webp'):
   if valid_wallpaper(content, typ): return typ
  return None
+"""Optional read-only local Mailspring MCP bridge. No cloud proxy or OAuth tokens in Atlas workspace.
+User enables Mailspring's own local MCP server and supplies its localhost port/token.
+Mailspring handles Gmail / Outlook authentication. Atlas cannot access mail otherwise.
+"""
+import json
+import os
+from pathlib import Path
+from urllib.request import Request, urlopen
+from urllib.error import URLError, HTTPError
+
+READ_TOOLS = frozenset(('list_accounts','list_folders','list_threads','search_mail','get_thread','get_message'))
+MAX_RESPONSE = 2_000_000
+class MailBridgeError(Exception):
+    pass
+
+def _request(port, token, method, params=None, sid=None, notification=False):
+    payload = {'jsonrpc':'2.0','method':method}
+    if not notification:
+        payload['id']=int.from_bytes(os.urandom(4),'big')
+    if params is not None:
+        payload['params']=params
+    headers = {
+        'Authorization':'Bearer '+token,
+        'Accept':'application/json, text/event-stream',
+        'Content-Type':'application/json',
+        'MCP-Protocol-Version':'2025-06-18',
+    }
+    if sid: headers['Mcp-Session-Id']=sid
+    req=Request(f'http://127.0.0.1:{port}/mcp',data=json.dumps(payload).encode(),headers=headers,method='POST')
+    try:
+        with urlopen(req,timeout=30) as res:
+            text=res.read(MAX_RESPONSE+1)
+            if len(text)>MAX_RESPONSE: raise MailBridgeError('Mail response is too large.')
+            next_sid=res.headers.get('Mcp-Session-Id') or sid
+            content_type=res.headers.get('Content-Type','')
+    except (HTTPError,URLError,TimeoutError,OSError) as exc:
+        raise MailBridgeError('Mailspring is unavailable. Check that its MCP Server is running and the token matches.') from exc
+    if notification or not text: return {},next_sid
+    try:
+        if 'text/event-stream' in content_type:
+            lines=text.decode('utf-8').splitlines()
+            values=[json.loads(line[5:].strip()) for line in lines if line.startswith('data:') and line[5:].strip().startswith('{')]
+            response=next((v for v in reversed(values) if 'result' in v or 'error' in v),None)
+            if response is None: raise ValueError('Missing MCP result')
+        else: response=json.loads(text)
+        if 'error' in response: raise MailBridgeError('Mailspring rejected the request.')
+        return response.get('result',{}),next_sid
+    except (UnicodeError,ValueError,TypeError,KeyError) as exc:
+        raise MailBridgeError('Unexpected response from Mailspring.') from exc
+
+def call(port,token,name,args=None):
+    if name not in READ_TOOLS: raise MailBridgeError('This mail action is not allowed.')
+    init,sid=_request(port,token,'initialize',{'protocolVersion':'2025-06-18','capabilities':{},'clientInfo':{'name':'Atlas local workspace','version':'0.9.0'}})
+    if not init: raise MailBridgeError('Mailspring did not initialize.')
+    _request(port,token,'notifications/initialized',sid=sid,notification=True)
+    tools,_=_request(port,token,'tools/list',sid=sid)
+    offered={t.get('name'):t for t in tools.get('tools',[]) if isinstance(t,dict)}
+    if name not in offered: raise MailBridgeError('Mailspring does not expose '+name+'.')
+    params=dict(args or {})
+    if name=='search_mail':
+        schema=offered[name].get('inputSchema') or {}
+        props=schema.get('properties',{})
+        term=str(params.pop('query','')).strip()[:300]
+        field=next((x for x in ('query','search','q','text') if x in props),'query')
+        params={field:term}
+    elif name in ('list_accounts','list_folders','list_threads'):
+        params={}
+    elif name in ('get_thread','get_message'):
+        # Caller must explicitly select an ID. Never accept arbitrary tool arguments.
+        identifier=str(params.get('id','')).strip()[:200]
+        if not identifier: raise MailBridgeError('Choose an email first.')
+        props=(offered[name].get('inputSchema') or {}).get('properties',{})
+        field=next((x for x in ('id','threadId','thread_id','messageId','message_id') if x in props),'id')
+        params={field:identifier}
+    result,_=_request(port,token,'tools/call',{'name':name,'arguments':params},sid=sid)
+    if result.get('isError'): raise MailBridgeError('Mailspring could not read this mail item.')
+    return result
+
+def config_path(home):
+    return Path(home)/'mail-bridge.json'
+
+def load_config(home):
+    path=config_path(home)
+    if not path.exists(): return None
+    obj=json.loads(path.read_text())
+    return obj if isinstance(obj,dict) and 1024<=int(obj.get('port',0))<=65535 and obj.get('token') else None
+
+def configure(home,port,token):
+    port=int(port)
+    if not 1024<=port<=65535 or not isinstance(token,str) or not 16<=len(token)<=512 or '\n' in token or '\r' in token:
+        raise MailBridgeError('Invalid local port or token.')
+    # Validate before writing credentials.
+    call(port,token,'list_accounts')
+    target=config_path(home)
+    tmp=target.with_suffix('.new')
+    try:
+        with tmp.open('w') as f:
+            os.fchmod(f.fileno(),0o600)
+            json.dump({'port':port,'token':token},f)
+        os.replace(tmp,target)
+    finally: tmp.unlink(missing_ok=True)
+    return {'connected':True,'port':port}
+
+def read(home,name,args=None):
+    config=load_config(home)
+    if not config: raise MailBridgeError('Connect Mailspring in Mail settings first.')
+    return call(config['port'],config['token'],name,args)
+
+
 class Handler(BaseHTTPRequestHandler):
  def allowed(self): return self.headers.get('Host')==f'127.0.0.1:{server.server_port}'
  def authorise(self): return self.allowed() and secrets.compare_digest(self.headers.get('X-Atlas-Session',''),token)
+ def json_response(self,obj):
+  out=json.dumps(obj,ensure_ascii=True).encode('utf-8')
+  self.send_response(200);self.send_header('Content-Type','application/json; charset=utf-8')
+  self.send_header('Cache-Control','no-store');self.send_header('X-Content-Type-Options','nosniff')
+  self.end_headers();self.wfile.write(out)
+ def json_body(self,limit=4096):
+  n=int(self.headers.get('Content-Length','0'))
+  if not 0<n<=limit: raise ValueError('Invalid request size')
+  return json.loads(self.rfile.read(n))
+ def attachment_file(self,identifier):
+  if not re.fullmatch(r'[a-f0-9]{32}',identifier): return None
+  matches=list(attachments_dir.glob(identifier+'-*'))
+  return matches[0] if len(matches)==1 and matches[0].is_file() and not matches[0].is_symlink() else None
  def do_GET(self):
   parsed=urlsplit(self.path)
+  if parsed.path.startswith('/attachment/'):
+   if not self.authorise(): self.send_error(403);return
+   found=self.attachment_file(parsed.path.split('/')[-1])
+   if not found: self.send_error(404);return
+   data=found.read_bytes()
+   self.send_response(200);self.send_header('Content-Type','application/octet-stream')
+   self.send_header('Content-Length',str(len(data)))
+   self.send_header('Cache-Control','no-store');self.send_header('X-Content-Type-Options','nosniff')
+   self.end_headers();self.wfile.write(data);return
+  if parsed.path=='/mail/status':
+   if not self.authorise(): self.send_error(403);return
+   conf=load_config(home)
+   return self.json_response({'connected':bool(conf),'port':conf['port'] if conf else 2587})
+
   if parsed.path=='/wallpaper':
    if not self.authorise(): self.send_error(403);return
    if not wallpaper.exists(): self.send_response(204);self.send_header('Cache-Control','no-store');self.end_headers();return
@@ -81,10 +219,49 @@ class Handler(BaseHTTPRequestHandler):
   except (ValueError,OSError): self.send_error(400);return
   self.send_response(204);self.end_headers()
  def do_DELETE(self):
+  if self.path.startswith('/attachment/'):
+   if not self.authorise(): self.send_error(403);return
+   found=self.attachment_file(self.path.split('/')[-1])
+   if not found: self.send_error(404);return
+   found.unlink();self.send_response(204);self.end_headers();return
+  if self.path=='/mail/config' and self.authorise():
+   config_path(home).unlink(missing_ok=True);self.send_response(204);self.end_headers();return
   if self.path!='/wallpaper' or not self.authorise(): self.send_error(403);return
   wallpaper.unlink(missing_ok=True)
   self.send_response(204);self.end_headers()
  def do_POST(self):
+  if self.path=='/attachment':
+   if not self.authorise(): self.send_error(403);return
+   try:
+    n=int(self.headers.get('Content-Length','0'))
+    if not 0<n<=15_000_000: raise ValueError('File must be under 15 MB.')
+    raw_name=unquote(self.headers.get('X-Atlas-Filename',''))
+    raw_name=raw_name.replace('\\','/').split('/')[-1]
+    clean=re.sub(r'[^a-zA-Z0-9._ -]','_',raw_name).strip(' .')[:130]
+    if not clean or clean.startswith('.'): raise ValueError('Invalid filename.')
+    identifier=secrets.token_hex(16)
+    dest=attachments_dir/(identifier+'-'+clean)
+    with dest.open('xb') as stream:
+     os.fchmod(stream.fileno(),0o600)
+     stream.write(self.rfile.read(n))
+    return self.json_response({'id':identifier,'name':clean,'size':n,'createdAt':datetime.datetime.now(datetime.timezone.utc).isoformat()})
+   except (ValueError,OSError,UnicodeError) as exc:
+    self.send_response(400);self.end_headers();return
+  if self.path.startswith('/mail/'):
+   if not self.authorise(): self.send_error(403);return
+   try:
+    req=self.json_body()
+    if self.path=='/mail/config':
+     out=configure(home,req.get('port',2587),req.get('token',''))
+    elif self.path=='/mail/read':
+     tool=str(req.get('tool',''))
+     out=read(home,tool,req.get('args',{}))
+    else: self.send_error(404);return
+    return self.json_response(out)
+   except (ValueError,TypeError,KeyError,MailBridgeError) as exc:
+    self.send_response(400);self.send_header('Content-Type','application/json')
+    self.send_header('Cache-Control','no-store');self.end_headers()
+    self.wfile.write(json.dumps({'error':str(exc)[:240]}).encode());return
   if self.path!='/save' or not self.authorise(): self.send_error(403);return
   try:
    n=int(self.headers.get('Content-Length','0'))
