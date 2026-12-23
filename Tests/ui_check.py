@@ -109,6 +109,20 @@ async def flows(page):
     await page.click('#editor button[type=submit]')
     await check('custom book topic saved', "data.library.find(b => b.id === 'b-1').category === 'Environmental history'")
     await page.evaluate("data.library.find(b => b.id === 'b-1').category = 'Philosophy & religion'; save()")
+    # Project workspace links can be added without opening the full editor.
+    await page.evaluate("showItem('p-site')")
+    await page.fill('[data-resource-form="p-site"] input[name="url"]', 'https://example.org/atlas-resource')
+    await page.locator('[data-resource-form="p-site"] button[type="submit"]').click()
+    await check('resource saved in project', "itemBy('p-site').links.includes('https://example.org/atlas-resource')")
+    await page.evaluate("itemBy('p-site').links = itemBy('p-site').links.filter(url => url !== 'https://example.org/atlas-resource'); save()")
+    # Archiving hides an entry from active Spaces but allows restoration.
+    await page.click('[data-item-archive="p-site"]')
+    await check('project archived', "itemBy('p-site').archived === true")
+    await page.evaluate("go('projects'); filter = 'Archived'; renderItems('project')")
+    await check('archived filter shows entry', "!!document.querySelector('[data-open=\\\"p-site\\\"]')")
+    await page.evaluate("showItem('p-site')")
+    await page.click('[data-item-archive="p-site"]')
+    await check('restored project retained', "itemBy('p-site').archived === false")
     # Search across books, TV, bookmarks, and project notes.
     await page.evaluate("query = 'Sample Book One'; render()")
     await check('universal search finds books', "document.querySelector('[data-extra-edit=\\\"library:b-1\\\"]') !== null")
