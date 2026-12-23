@@ -159,6 +159,9 @@ h1,h2,h3{margin:0;font-weight:600}
 .note-container{display:flex;flex-direction:column;min-width:0}
 .note-container>label{padding:5px 8px}
 .note-container select{max-width:100%;margin-left:8px}
+.mail-results{white-space:pre-wrap;overflow:auto;max-height:580px;font-size:13px;padding-top:12px}
+.mail-results .extra-row{white-space:normal}
+#mailConnectForm input{width:100%}
 /* Project page */
 .project-page{max-width:1180px}
 .crumb{display:flex;gap:8px;align-items:center;color:var(--muted);margin-bottom:12px}
@@ -1151,12 +1154,77 @@ function renderDirection() {
     + `<div class="panel stack"><div class="eyebrow">Active work by area · ${active.length} entries</div>${REGIONS.map(r => { const matching = active.filter(i => i.region === r.id); return matching.length ? `<div class="row between"><span>${esc(r.name)}</span><span class="muted tiny">${matching.length} entries</span></div>` : ''; }).join('')}<p class="muted tiny">An overview of what is in progress, not a productivity score.</p></div>`;
 }
 
-function renderMail() {
-  const accounts = data.settings.mail;
-  $('#page').innerHTML = head('Mail', 'Your email accounts in one place. Each opens that inbox in your browser.', '<button data-nav="appearance">Edit accounts</button>')
-    + `<div class="columns"><section class="card"><div class="kicker">Your accounts</div><div class="linkrows" style="margin-top:6px">${accounts.map(a => safeLink(a.url) ? `<a href="${esc(safeLink(a.url))}" target="_blank" rel="noopener noreferrer"><span>${esc(a.name)}</span><span class="muted">Open ↗</span></a>` : `<a href="#" data-nav="appearance"><span>${esc(a.name)}</span><span class="muted">Add a web address</span></a>`).join('') || '<p class="muted">No accounts yet.</p>'}</div><p class="info">Atlas never asks for or stores your email passwords. These links go to the official websites.</p></section>`
-    + `<section class="card"><div class="kicker">Not built yet</div><h2 style="margin:6px 0 8px">Messages inside Atlas</h2><p class="muted" style="margin:0">Showing your emails here needs a secure sign-in to Google and Microsoft. That is being researched and will only be switched on once it works and has been tested. Your workspace stays on this Mac either way.</p></section></div>`;
+// Optional local read-only integration through Mailspring's open MCP protocol.
+async function atlasMailRequest(path, method='GET', body=null) {
+  const response = await fetch('/mail/'+path, {
+    method, headers:{'X-Atlas-Session':window.ATLAS_SESSION, ...(body ? {'Content-Type':'application/json'} : {})},
+    ...(body ? {body:JSON.stringify(body)} : {})
+  });
+  if (response.status===204) return {};
+  const value=await response.json();
+  if (!response.ok) throw Error(value.error || 'Mail integration failed');
+  return value;
 }
+function mailValue(result) {
+  const content=result?.structuredContent ?? result?.content ?? result;
+  if (Array.isArray(content)) {
+    const text=content.filter(x=>x?.type==='text' && typeof x.text==='string').map(x=>x.text).join('\n');
+    if (text) {try{return JSON.parse(text)}catch{return text}}
+  }
+  return content;
+}
+function renderMailResult(result) {
+  const target=$('#mailResults');
+  if (!target) return;
+  const value=mailValue(result);
+  const list=Array.isArray(value) ? value : (value && typeof value==='object' ? ['threads','messages','accounts','results','items'].map(k=>value[k]).find(Array.isArray) : null);
+  if (!list) {
+    target.textContent=typeof value==='string' ? value.slice(0,12000) : JSON.stringify(value,null,2).slice(0,12000);
+    return;
+  }
+  target.innerHTML=list.slice(0,50).map(row=>{
+    const title=String(row.subject || row.title || row.name || row.email || 'Mail item');
+    const summary=String(row.snippet || row.preview || row.bodyPreview || row.from?.email || row.from || '');
+    const id=row.id || row.threadId || row.thread_id;
+    return '<div class="extra-row"><div><strong>'+esc(title)+'</strong><p class="muted tiny">'+esc(summary.slice(0,220))+'</p></div>'
+      +(id ? '<button data-mail-thread="'+esc(String(id))+'">Read</button>' : '')+'</div>';
+  }).join('') || 'No messages found.';
+}
+async function loadMailBridge() {
+  const target=$('#mailBridge'); if (!target || !window.ATLAS_SESSION) return;
+  try {
+    const state=await atlasMailRequest('status');
+    target.innerHTML=state.connected
+      ? '<p class="muted tiny">Connected locally through Mailspring. Read-only access; no emails are stored in Atlas.</p><div class="row"><form id="mailSearchForm" class="row" style="flex:1"><input name="query" placeholder="Search both inboxes" aria-label="Search emails" style="flex:1" required><button type="submit">Search</button></form><button data-mail-recent>Recent mail</button><button data-mail-disconnect>Disconnect</button></div><div id="mailResults" class="mail-results" aria-live="polite"></div>'
+      : '<p class="muted tiny">Optional free integration: connect Gmail and Outlook in Mailspring, then enable its MCP Server (Read Only). Atlas connects only to its local server.</p><form id="mailConnectForm" class="stack"><label>Local MCP port<input name="port" type="number" min="1024" max="65535" value="'+state.port+'" required></label><label>Bearer token<input name="token" type="password" autocomplete="off" required placeholder="Paste from Mailspring → Preferences → MCP Server"></label><button class="primary" type="submit">Connect local email</button></form><p class="muted tiny"><a href="https://www.getmailspring.com/docs/connect-ai-assistants-with-mcp" target="_blank" rel="noopener noreferrer">Mailspring setup instructions ↗</a>. Your token stays in a private local settings file, never in Atlas exports.</p>';
+  } catch(e) {target.textContent='Mail connection unavailable: '+e.message;}
+}
+function renderMail() {
+  const accounts=data.settings.mail;
+  $('#page').innerHTML=head('Mail','Your accounts, with optional unified local access.','<button data-nav="appearance">Edit accounts</button>')
+    +'<section class="panel stack"><h2>Unified inbox</h2><div id="mailBridge">Checking local connection…</div></section>'
+    +'<section class="panel stack" style="margin-top:16px"><h2>Open in browser</h2><div class="linkrows">'+accounts.map(a=>safeLink(a.url)
+      ? '<a href="'+esc(safeLink(a.url))+'" target="_blank" rel="noopener noreferrer">'+esc(a.name)+' ↗</a>'
+      : '<span class="muted">'+esc(a.name)+' · Add a URL in Settings</span>').join('')+'</div></section>';
+  if (window.ATLAS_SESSION) loadMailBridge();
+  else $('#mailBridge').textContent='Mail integration requires Atlas Desktop. Browser shortcuts remain available.';
+}
+$('#content').addEventListener('submit', async e => {
+  if (!['mailConnectForm','mailSearchForm'].includes(e.target.id)) return;
+  e.preventDefault();
+  const form=e.target;const data=new FormData(form);
+  try {
+    if (form.id==='mailConnectForm') {
+      const btn=form.querySelector('button');btn.disabled=true;btn.textContent='Connecting…';
+      await atlasMailRequest('config','POST',{port:Number(data.get('port')),token:String(data.get('token')||'')});
+      await loadMailBridge();
+      toast('Local mail connected.');
+    } else {
+      const result=$('#mailResults');result.textContent='Searching…';
+      renderMailResult(await atlasMailRequest('read','POST',{tool:'search_mail',args:{query:String(data.get('query')||'')}}));
+    }
+  } catch(err) {toast('Mail: '+err.message); if(form.id==='mailConnectForm') loadMailBridge(); else $('#mailResults').textContent=err.message;}
+});
 
 function renderBookmarks() {
   $('#page').innerHTML = head('Bookmarks', 'Keep useful websites. Set Home shortcuts in Settings.', '<button class="primary" data-extra-new="bookmarks">+ Add bookmark</button>')
@@ -1731,6 +1799,17 @@ $('#content').addEventListener('click', e => {
   }
   else if (d.locate) { selected = d.locate; const rec = mapRecord(selected); if (rec) mapKinds.add(rec.kind); go('map'); }
   else if (d.open) showItem(d.open);
+  else if ('mailRecent' in d) {
+    const target=$('#mailResults'); if (target) target.textContent='Loading…';
+    atlasMailRequest('read','POST',{tool:'list_threads',args:{}}).then(renderMailResult).catch(e=>{if(target)target.textContent=e.message});
+  }
+  else if (d.mailThread) {
+    const target=$('#mailResults'); if (target) target.textContent='Loading thread…';
+    atlasMailRequest('read','POST',{tool:'get_thread',args:{id:d.mailThread}}).then(renderMailResult).catch(e=>{if(target)target.textContent=e.message});
+  }
+  else if ('mailDisconnect' in d) {
+    atlasMailRequest('config','DELETE').then(loadMailBridge).catch(e=>toast(e.message));
+  }
   else if (d.resourceRemove) {
     const i = itemBy(d.resourceRemove), index = Number(d.resourceIndex);
     if (i && Number.isInteger(index) && index >= 0 && index < i.links.length) {

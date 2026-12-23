@@ -2,6 +2,7 @@ from http.server import HTTPServer, BaseHTTPRequestHandler
 from pathlib import Path
 import json, secrets, webbrowser, os, sqlite3, datetime, argparse, fcntl, sys, shutil
 from urllib.parse import urlsplit, parse_qs
+import mail_bridge
 root=Path(__file__).resolve().parent
 parser=argparse.ArgumentParser();parser.add_argument('--no-browser',action='store_true');parser.add_argument('--port',type=int,default=8765);args=parser.parse_args()
 os.umask(0o077)
@@ -51,8 +52,22 @@ def wallpaper_mime(content):
 class Handler(BaseHTTPRequestHandler):
  def allowed(self): return self.headers.get('Host')==f'127.0.0.1:{server.server_port}'
  def authorise(self): return self.allowed() and secrets.compare_digest(self.headers.get('X-Atlas-Session',''),token)
+ def json_response(self,obj):
+  out=json.dumps(obj,ensure_ascii=True).encode('utf-8')
+  self.send_response(200);self.send_header('Content-Type','application/json; charset=utf-8')
+  self.send_header('Cache-Control','no-store');self.send_header('X-Content-Type-Options','nosniff')
+  self.end_headers();self.wfile.write(out)
+ def json_body(self,limit=4096):
+  n=int(self.headers.get('Content-Length','0'))
+  if not 0<n<=limit: raise ValueError('Invalid request size')
+  return json.loads(self.rfile.read(n))
  def do_GET(self):
   parsed=urlsplit(self.path)
+  if parsed.path=='/mail/status':
+   if not self.authorise(): self.send_error(403);return
+   conf=mail_bridge.load_config(home)
+   return self.json_response({'connected':bool(conf),'port':conf['port'] if conf else 2587})
+
   if parsed.path=='/wallpaper':
    if not self.authorise(): self.send_error(403);return
    if not wallpaper.exists(): self.send_response(204);self.send_header('Cache-Control','no-store');self.end_headers();return
@@ -81,10 +96,27 @@ class Handler(BaseHTTPRequestHandler):
   except (ValueError,OSError): self.send_error(400);return
   self.send_response(204);self.end_headers()
  def do_DELETE(self):
+  if self.path=='/mail/config' and self.authorise():
+   mail_bridge.config_path(home).unlink(missing_ok=True);self.send_response(204);self.end_headers();return
   if self.path!='/wallpaper' or not self.authorise(): self.send_error(403);return
   wallpaper.unlink(missing_ok=True)
   self.send_response(204);self.end_headers()
  def do_POST(self):
+  if self.path.startswith('/mail/'):
+   if not self.authorise(): self.send_error(403);return
+   try:
+    req=self.json_body()
+    if self.path=='/mail/config':
+     out=mail_bridge.configure(home,req.get('port',2587),req.get('token',''))
+    elif self.path=='/mail/read':
+     tool=str(req.get('tool',''))
+     out=mail_bridge.read(home,tool,req.get('args',{}))
+    else: self.send_error(404);return
+    return self.json_response(out)
+   except (ValueError,TypeError,KeyError,mail_bridge.MailBridgeError) as exc:
+    self.send_response(400);self.send_header('Content-Type','application/json')
+    self.send_header('Cache-Control','no-store');self.end_headers()
+    self.wfile.write(json.dumps({'error':str(exc)[:240]}).encode());return
   if self.path!='/save' or not self.authorise(): self.send_error(403);return
   try:
    n=int(self.headers.get('Content-Length','0'))
