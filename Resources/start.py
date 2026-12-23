@@ -92,7 +92,7 @@ from pathlib import Path
 from urllib.request import Request, urlopen
 from urllib.error import URLError, HTTPError
 
-ALLOWED_MAIL_TOOLS = frozenset(('list_accounts','list_folders','list_threads','search_mail','get_thread','get_message','reply_to_thread'))
+ALLOWED_MAIL_TOOLS = frozenset(('list_accounts','list_folders','list_threads','search_mail','get_thread','get_message','reply_to_thread','list_calendars','list_events'))
 MAX_RESPONSE = 2_000_000
 class MailBridgeError(Exception):
     pass
@@ -147,7 +147,7 @@ def call(port,token,name,args=None):
         term=str(params.pop('query','')).strip()[:300]
         field=next((x for x in ('query','search','q','text') if x in props),'query')
         params={field:term}
-    elif name in ('list_accounts','list_folders','list_threads'):
+    elif name in ('list_accounts','list_folders','list_threads','list_calendars'):
         params={}
     elif name in ('get_thread','get_message'):
         # Caller must explicitly select an ID. Never accept arbitrary tool arguments.
@@ -156,6 +156,13 @@ def call(port,token,name,args=None):
         props=(offered[name].get('inputSchema') or {}).get('properties',{})
         field=next((x for x in ('id','threadId','thread_id','messageId','message_id') if x in props),'id')
         params={field:identifier}
+    if name=='list_events':
+        calendar=str(params.get('calendarId','')).strip()[:200]
+        start=str(params.get('start',''))[:10]
+        end=str(params.get('end',''))[:10]
+        if not calendar or not re.fullmatch(r'\d{4}-\d{2}-\d{2}',start) or not re.fullmatch(r'\d{4}-\d{2}-\d{2}',end) or start>=end:
+            raise MailBridgeError('Choose a valid calendar and date range.')
+        params={'calendarId':calendar,'start':start,'end':end}
     if name=='reply_to_thread':
         thread=str(params.get('threadId','')).strip()[:200]
         body=str(params.get('body','')).strip()
