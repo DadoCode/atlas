@@ -240,6 +240,25 @@ async def flows(page):
         await page.click('#mapLink button')
         await check('map link saved', "itemBy('p-garden').related.includes('i-type')")
         await page.evaluate("itemBy('p-garden').related = []; save()")
+    # Native/import JSON path must not replace user records without a complete backup.
+    await page.evaluate("window.confirm = () => true")
+    await page.evaluate("window.__oldFetch = window.fetch; window.fetch = (...args) => String(args[0]) === '/backup/create' ? Promise.resolve({ok:false}) : window.__oldFetch(...args)")
+    rejected = await page.evaluate("""async () => {
+      const before = itemBy('p-site').title;
+      const incoming = structuredClone(data);
+      incoming.items.find(x => x.id === 'p-site').title = 'Should never overwrite without a backup';
+      const imported = await window.atlasImportData(JSON.stringify(incoming));
+      return !imported && itemBy('p-site').title === before;
+    }""")
+    if not rejected:
+        problems.append('flow failed: rejected import after backup error')
+    await page.evaluate("window.fetch = window.__oldFetch; delete window.__oldFetch")
+    accepted = await page.evaluate("""async () => {
+      const incoming = structuredClone(data);
+      return await window.atlasImportData(JSON.stringify(incoming));
+    }""")
+    if not accepted:
+        problems.append('flow failed: verified backup before successful import')
     await page.evaluate("go('home')")
     await page.wait_for_timeout(300)
     return problems
