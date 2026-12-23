@@ -23,6 +23,7 @@ jobs:
         timeout-minutes: 3
         run: |
           python3 -u -m unittest discover -s Tests -p 'test_attachments.py' -v
+          python3 -u -m unittest discover -s Tests -p 'test_complete_backup.py' -v
           python3 -u -m unittest discover -s Tests -p 'test_mail_bridge.py' -v
   privacy:
     runs-on: macos-latest

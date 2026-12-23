@@ -78,6 +78,7 @@ final class AtlasApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKU
         config.userContentController.add(self, name: "atlasExport")
         config.userContentController.add(self, name: "atlasImport")
         config.userContentController.add(self, name: "atlasOpenAttachment")
+        config.userContentController.add(self, name: "atlasRevealBackups")
         // Persistent local WebKit storage is used for UI preferences and themes.
         config.websiteDataStore = .default()
         let web = WKWebView(frame: .zero, configuration: config)
@@ -110,6 +111,11 @@ final class AtlasApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKU
         guard message.frameInfo.isMainFrame,
               message.frameInfo.securityOrigin.host == "127.0.0.1",
               localURL != nil else { return }
+        if message.name == "atlasRevealBackups" {
+            let folder = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".atlas/backups", isDirectory: true)
+            NSWorkspace.shared.open(folder)
+            return
+        }
         if message.name == "atlasOpenAttachment", let id = message.body as? String {
             guard id.range(of: "^[0-9a-f]{32}$", options: .regularExpression) != nil else { return }
             let folder = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".atlas/attachments", isDirectory: true)

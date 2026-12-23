@@ -765,6 +765,39 @@ let mailTab = 0;
 /* Local calendar merges task due dates, follow-up dates, and dated updates.
    No calendar account or subscription required. */
 let calendarMonth = today().slice(0,7);
+let calendarRemoteMonth = '', calendarRemoteEvents = [], calendarRemoteError = '';
+async function loadExternalCalendar() {
+  const status=$('#calendarConnection');if(status)status.textContent='Loading connected calendars…';
+  const month=calendarMonth;
+  try {
+    const config=await atlasMailRequest('status');
+    if (!config.connected) throw Error('Connect Gmail/Outlook through Mailspring in the Mail section first.');
+    const calendars=mailValue(await atlasMailRequest('read','POST',{tool:'list_calendars',args:{}}));
+    const list=Array.isArray(calendars)?calendars:Array.isArray(calendars?.calendars)?calendars.calendars:[];
+    if (!list.length) throw Error('No calendars are available from the connected mail client.');
+    const [year,number]=month.split('-').map(Number);
+    const end=new Date(year,number,1).toISOString().slice(0,10);
+    const collected=[];
+    for (const cal of list.slice(0,12)) {
+      if (!cal.id) continue;
+      const raw=mailValue(await atlasMailRequest('read','POST',{tool:'list_events',args:{calendarId:cal.id,start:month+'-01',end}}));
+      const events=Array.isArray(raw)?raw:Array.isArray(raw?.events)?raw.events:[];
+      for (const e of events.slice(0,500)) {
+        const start=String(e.start||e.startDate||e.date||'').slice(0,10);
+        if(!/^\d{4}-\d{2}-\d{2}$/.test(start) || !start.startsWith(month))continue;
+        collected.push({date:start,title:String(e.title||e.summary||'Untitled event').slice(0,250),kind:'External',id:String(e.id||''),calendar:String(cal.name||'Calendar')});
+      }
+    }
+    if(calendarMonth!==month)return;
+    calendarRemoteEvents=collected;calendarRemoteMonth=month;calendarRemoteError='';
+    renderCalendar();
+  } catch(e) {
+    if(calendarMonth!==month)return;
+    calendarRemoteError=e.message;calendarRemoteMonth='';
+    if($('#calendarConnection'))$('#calendarConnection').textContent=e.message;
+  }
+}
+
 function calendarEntries(){
   const result=[];
   for(const t of data.tasks){
@@ -779,6 +812,7 @@ function calendarEntries(){
     if(/^\d{4}-\d{2}-\d{2}$/.test(e.date))
       result.push({date:e.date,title:e.title,kind:e.kind||'Update',id:e.id,itemId:e.itemId,done:false});
   }
+  if (calendarRemoteMonth===calendarMonth) result.push(...calendarRemoteEvents);
   return result.sort((a,b)=>a.date.localeCompare(b.date)||a.title.localeCompare(b.title));
 }
 function renderCalendar(){
@@ -793,17 +827,18 @@ function renderCalendar(){
     if(day<1)return '<div class="cal-cell cal-blank" aria-hidden="true"></div>';
     const iso=calendarMonth+'-'+String(day).padStart(2,'0'),things=byDay.get(iso)||[];
     return '<div class="cal-cell '+(iso===today()?'cal-today':'')+'"><div class="cal-day">'+day+'</div>'
-      +things.slice(0,4).map(e=>'<button class="cal-event '+(e.done?'cal-done':'')+'" '+(e.kind==='Task'?'data-task-edit="'+esc(e.id)+'"':e.kind==='Follow-up'?'data-check-edit="'+esc(e.id)+'"':'data-event-edit="'+esc(e.id)+'"')+' title="'+esc(e.kind+' · '+e.title)+'">'+esc(e.title)+'</button>').join('')
+      +things.slice(0,4).map(e=>'<button class="cal-event '+(e.done?'cal-done':'')+'" '+(e.kind==='Task'?'data-task-edit="'+esc(e.id)+'"':e.kind==='Follow-up'?'data-check-edit="'+esc(e.id)+'"':e.kind==='External'?'data-calendar-external="'+esc(e.title)+'"':'data-event-edit="'+esc(e.id)+'"')+' title="'+esc(e.kind+' · '+e.title)+'">'+esc(e.title)+'</button>').join('')
       +(things.length>4?'<span class="tiny muted">+'+(things.length-4)+' more</span>':'')+'</div>';
   }).join('');
   const heading=new Date(year,month-1,1).toLocaleDateString('en-GB',{month:'long',year:'numeric'});
   const upcoming=entries.filter(e=>e.date>=today()&&!e.done).slice(0,12);
   $('#page').innerHTML=head('Calendar','Deadlines, follow-ups and dated updates in one local view.','<button data-task-new="">+ Task</button>')
     +'<div class="row cal-tools"><button data-calendar-prev aria-label="Previous month">←</button><h2>'+esc(heading)+'</h2><button data-calendar-next aria-label="Next month">→</button><button data-calendar-today>Today</button></div>'
+    +'<div class="row" style="margin:8px 0"><button data-calendar-load>Load connected calendars</button><span id="calendarConnection" class="tiny muted">'+(calendarRemoteMonth===calendarMonth?calendarRemoteEvents.length+' events loaded for this month. Not stored in Atlas.':esc(calendarRemoteError||'Optional: read Google/Outlook calendars through Mailspring.'))+'</span></div>'
     +'<div class="cal-grid">'+['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=>'<div class="cal-weekday">'+d+'</div>').join('')+cells+'</div>'
     +'<section class="panel" style="margin-top:20px"><h3>Upcoming dates</h3>'
     +(upcoming.map(e=>'<div class="extra-row"><div><strong>'+esc(e.title)+'</strong><p class="tiny muted">'+esc(e.date)+' · '+esc(e.kind)+(itemBy(e.itemId)?' · '+esc(itemBy(e.itemId).title):'')+'</p></div>'
-      +(e.kind==='Task'?'<button data-task-edit="'+esc(e.id)+'">Edit</button>':e.kind==='Follow-up'?'<button data-check-edit="'+esc(e.id)+'">Open</button>':'<button data-event-edit="'+esc(e.id)+'">Open</button>')+'</div>').join('')||'<p class="muted">No upcoming dates recorded yet.</p>')+'</section>';
+      +(e.kind==='Task'?'<button data-task-edit="'+esc(e.id)+'">Edit</button>':e.kind==='Follow-up'?'<button data-check-edit="'+esc(e.id)+'">Open</button>':e.kind==='External'?'<span class="tiny muted">'+esc(e.calendar||'External calendar')+'</span>':'<button data-event-edit="'+esc(e.id)+'">Open</button>')+'</div>').join('')||'<p class="muted">No upcoming dates recorded yet.</p>')+'</section>';
 }
 function shiftCalendar(delta) {
   const [y,m]=calendarMonth.split('-').map(Number),d=new Date(y,m-1+delta,1);
@@ -1185,10 +1220,12 @@ function renderSpace() {
   const entries = data.items.filter(i => i.region === region.id && i.type !== 'interest' && !i.archived);
   const notes = data.notes.filter(n => entries.some(i => i.id === n.itemId)).sort(byNewest('updatedAt'));
   const interests = data.items.filter(i => i.region === region.id && i.type === 'interest' && !i.archived);
+  const spaceTasks = data.tasks.filter(t => taskOpen(t) && entries.some(i => i.id === t.itemId)).sort(taskSort);
   $('#page').innerHTML = '<div class="crumb"><button data-nav="spaces">Spaces</button><span>/</span><span>' + esc(region.name) + '</span></div>'
     + head(esc(region.name), entries.length + ' projects · ' + notes.length + ' connected notes', '<button data-topic-rename="' + esc(region.id) + '">Rename space</button> <button class="primary" data-space-new="' + esc(region.id) + '">+ Project</button>')
     + '<div class="space-workspace"><section class="panel"><h2>Projects</h2><div class="project-list">' + (entries.map(i => '<div class="space-entry"><button class="project-row" data-open="' + esc(i.id) + '"><div class="project-main"><strong>' + esc(i.title) + '</strong><span class="tiny muted">' + esc(i.type) + ' · ' + esc(i.status) + '</span></div><div class="project-next">' + esc(i.next || 'Open to add context, notes and next steps') + '</div></button>' + spaceChoice(i) + '</div>').join('') || '<p class="muted">No projects here yet.</p>') + '</div></section>'
-    + '<section class="panel"><h2>Linked notes</h2><div class="extra-list">' + (notes.map(n => '<div class="extra-row"><div><strong>' + esc(n.title || 'Untitled note') + '</strong><p class="muted tiny">' + esc(itemBy(n.itemId)?.title || '') + '</p></div><button data-open="' + esc(n.itemId) + '">Open project</button></div>').join('') || '<p class="muted">Notes connected to projects in this space will appear here.</p>') + '</div></section>'
+    + '<section class="panel"><div class="row between"><h2>Tasks <span class="muted tiny">'+spaceTasks.length+' open</span></h2><button data-nav="tasks">All tasks →</button></div><div class="task-list">'+(spaceTasks.slice(0,12).map(taskRow).join('')||'<p class="muted">Nothing due in this space.</p>')+'</div></section>'
+    + '<section class="panel"><h2>Linked notes</h2><div class="extra-list">' + (notes.map(n => '<div class="extra-row"><div><button class="quiet" data-note-edit="' + esc(n.id) + '">' + esc(n.title || 'Untitled note') + '</button><p class="muted tiny">' + esc(itemBy(n.itemId)?.title || '') + '</p></div><button data-open="' + esc(n.itemId) + '">Open project</button></div>').join('') || '<p class="muted">Notes connected to projects in this space will appear here.</p>') + '</div></section>'
     + '<section class="panel"><h2>Interests</h2><div class="extra-list">' + (interests.map(i => '<div class="extra-row"><strong>' + esc(i.title) + '</strong>' + spaceChoice(i) + '<button data-open="' + esc(i.id) + '">Open</button></div>').join('') || '<p class="muted">No interests in this space.</p>') + '</div></section></div>';
 }
 $('#content').addEventListener('dragstart', e => {
@@ -1605,8 +1642,22 @@ function renderAppearance() {
   $('#removeWallpaper').onclick = () => storeWallpaper(null);
 }
 
+async function createBackup() {
+  const button=$('#completeBackup');
+  if(button){button.disabled=true;button.textContent='Creating backup…';}
+  try {
+    const response=await fetch('/backup/create',{method:'POST',headers:{'X-Atlas-Session':window.ATLAS_SESSION}});
+    if(!response.ok)throw Error('Could not create backup.');
+    const result=await response.json();
+    toast('Complete backup verified: '+result.file);
+    const el=$('#backupInfo');
+    if(el)el.textContent='Saved: '+result.path+' ('+Math.ceil(result.size/1024)+' KB). Includes your database, local files and wallpaper.';
+    if(window.webkit?.messageHandlers?.atlasRevealBackups)window.webkit.messageHandlers.atlasRevealBackups.postMessage('show');
+  }catch(e){toast(e.message);}
+  finally{if(button){button.disabled=false;button.textContent='Create complete backup';}}
+}
 function renderSync() {
-  $('#page').innerHTML = head('Local data', 'Your workspace never syncs to GitHub.') + `<div class="panel stack"><h2>Backups</h2><p>Export or restore your local workspace. The desktop launcher saves to a local SQLite database automatically.</p><div class="row"><button id="exportData">Export JSON</button><button id="importData">Import JSON</button><input type="file" id="fileInput" accept=".json" hidden></div><button id="copyPrompt">Copy local update instructions</button></div><div class="panel stack"><h2>GitHub — read only</h2><input id="ghUser" placeholder="GitHub username" aria-label="GitHub username" value="${esc(data.settings.githubUser || '')}"><button id="repoSync">Read public repositories</button><div id="repoStatus"></div></div>`;
+  $('#page').innerHTML = head('Local data', 'Your workspace never syncs to GitHub.') + `<div class="panel stack"><h2>Backups</h2><p>Export or restore your local workspace. The desktop launcher saves to a local SQLite database automatically.</p><div class="row"><button id="completeBackup">Create complete backup</button><button id="exportData">Export JSON</button><button id="importData">Import JSON</button><input type="file" id="fileInput" accept=".json" hidden></div><p id="backupInfo" class="tiny muted">Complete backups include attached documents and the database. JSON exports include records only, not attached file contents. Backups stay on this Mac.</p><button id="showBackups">Show backups in Finder</button><button id="copyPrompt">Copy local update instructions</button></div><div class="panel stack"><h2>GitHub — read only</h2><input id="ghUser" placeholder="GitHub username" aria-label="GitHub username" value="${esc(data.settings.githubUser || '')}"><button id="repoSync">Read public repositories</button><div id="repoStatus"></div></div>`;
   $('#fileInput').onchange = importJSON;
 }
 
@@ -2000,6 +2051,8 @@ $('#content').addEventListener('click', e => {
   if (paper && el.tagName === 'BUTTON' && (d.paperColor || 'paperAdd' in d || 'paperRemove' in d || 'paperDelete' in d)) return stickyButton(el, paper);
   if (el.tagName === 'A') e.preventDefault();
   if (d.nav) go(d.nav);
+  else if ('calendarLoad' in d) loadExternalCalendar();
+  else if (d.calendarExternal) toast('External event: '+d.calendarExternal);
   else if ('calendarPrev' in d) shiftCalendar(-1);
   else if ('calendarNext' in d) shiftCalendar(1);
   else if ('calendarToday' in d) {calendarMonth=today().slice(0,7);renderCalendar();}
@@ -2119,6 +2172,11 @@ $('#content').addEventListener('click', e => {
     updateMapTransform();
   }
   else if (el.id === 'editDirection') editDirection();
+  else if (el.id === 'completeBackup') createBackup();
+  else if (el.id === 'showBackups') {
+    if(window.webkit?.messageHandlers?.atlasRevealBackups)window.webkit.messageHandlers.atlasRevealBackups.postMessage('show');
+    else toast('Backups are saved in ~/.atlas/backups on your Mac.');
+  }
   else if (el.id === 'exportData') downloadJSON();
   else if (el.id === 'importData') {
     if (window.webkit?.messageHandlers?.atlasImport) window.webkit.messageHandlers.atlasImport.postMessage('open');
