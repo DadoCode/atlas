@@ -259,10 +259,11 @@ async def flows(page):
     await page.evaluate("window.fetch = window.__oldFetch; delete window.__oldFetch")
     accepted = await page.evaluate("""async () => {
       const incoming = structuredClone(data);
-      return await window.atlasImportData(JSON.stringify(incoming));
+      const ok = await window.atlasImportData(JSON.stringify(incoming));
+      return {ok, message: document.querySelector('#toast')?.textContent || '', hasSession: !!window.ATLAS_SESSION};
     }""")
-    if not accepted:
-        problems.append('flow failed: verified backup before successful import')
+    if not accepted['ok']:
+        problems.append('flow failed: verified backup before successful import: ' + repr(accepted))
     await page.evaluate("go('home')")
     await page.wait_for_timeout(300)
     return problems
