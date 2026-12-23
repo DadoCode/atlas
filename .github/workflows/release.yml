@@ -1,6 +1,10 @@
 name: Publish signed Atlas software update
-# A release is published only after the owner explicitly starts this workflow.
+# Publish automatically when an approved main-branch change advances VERSION.
+# The signing environment still enforces its existing deployment protection.
 on:
+  push:
+    branches: [main]
+    paths: [VERSION]
   workflow_dispatch:
 
 permissions:
