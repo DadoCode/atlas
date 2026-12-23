@@ -80,7 +80,7 @@ def _request(port, token, method, params=None, sid=None, notification=False):
     if sid: headers['Mcp-Session-Id']=sid
     req=Request(f'http://127.0.0.1:{port}/mcp',data=json.dumps(payload).encode(),headers=headers,method='POST')
     try:
-        with urlopen(req,timeout=8) as res:
+        with urlopen(req,timeout=30) as res:
             text=res.read(MAX_RESPONSE+1)
             if len(text)>MAX_RESPONSE: raise MailBridgeError('Mail response is too large.')
             next_sid=res.headers.get('Mcp-Session-Id') or sid
