@@ -1393,7 +1393,7 @@ async function loadMailBridge() {
       ? '<p class="muted tiny">Connected locally through Mailspring. Search and read mail, or save replies as drafts; Atlas cannot send. No email contents are stored in your workspace.</p><div class="row"><form id="mailSearchForm" class="row" style="flex:1"><input name="query" placeholder="Search both inboxes" aria-label="Search emails" style="flex:1" required><button type="submit">Search</button></form><button data-mail-recent>Recent mail</button><button data-mail-disconnect>Disconnect</button></div><div id="mailResults" class="mail-results" aria-live="polite"></div>'
       : '<p class="muted tiny">Optional free integration: connect Gmail and Outlook in Mailspring, then enable its MCP Server (Read Only). Atlas connects only to its local server.</p><form id="mailConnectForm" class="stack"><label>Local MCP port<input name="port" type="number" min="1024" max="65535" value="'+state.port+'" required></label><label>Bearer token<input name="token" type="password" autocomplete="off" required placeholder="Paste from Mailspring → Preferences → MCP Server"></label><button class="primary" type="submit">Connect local email</button></form><p class="muted tiny"><a href="https://www.getmailspring.com/docs/connect-ai-assistants-with-mcp" target="_blank" rel="noopener noreferrer">Mailspring setup instructions ↗</a>. Your token stays in a private local settings file, never in Atlas exports.</p>';
     if (state.connected && pendingMailThread) {
-      const id=pendingMailThread; pendingMailThread='';
+      const id=pendingMailThread; pendingMailThread=''; activeMailThread=id;
       const results=$('#mailResults');if(results)results.textContent='Loading linked email…';
       atlasMailRequest('read','POST',{tool:'get_thread',args:{id}}).then(renderMailThread).catch(e=>{if($('#mailResults'))$('#mailResults').textContent=e.message});
     }
@@ -2037,6 +2037,7 @@ $('#content').addEventListener('click', e => {
     atlasMailRequest('read','POST',{tool:'search_mail',args:{query:'in:inbox'}}).then(renderMailResult).catch(e=>{if(target)target.textContent=e.message});
   }
   else if (d.mailThread) {
+    activeMailThread=d.mailThread;
     if (page !== 'mail') {pendingMailThread=d.mailThread; go('mail');}
     else {
       const target=$('#mailResults'); if (target) target.textContent='Loading thread…';
