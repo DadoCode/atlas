@@ -240,6 +240,10 @@ async def flows(page):
         await page.click('#mapLink button')
         await check('map link saved', "itemBy('p-garden').related.includes('i-type')")
         await page.evaluate("itemBy('p-garden').related = []; save()")
+    # Universal search also includes tasks and waiting-on replies.
+    await page.evaluate("data.tasks.push({id:'search-task',title:'Search-only follow-up task',itemId:'p-site',status:'To do',priority:'Normal',due:'',createdAt:now(),updatedAt:now()}); query='Search-only follow-up task'; render()")
+    await check('universal search finds linked tasks', "!!document.querySelector('[data-task-edit=\\\"search-task\\\"]')")
+    await page.evaluate("data.tasks = data.tasks.filter(t => t.id !== 'search-task'); query=''; save()")
     # Native/import JSON path must not replace user records without a complete backup.
     await page.evaluate("window.confirm = () => true")
     await page.evaluate("window.__oldFetch = window.fetch; window.fetch = (...args) => String(args[0]) === '/backup/create' ? Promise.resolve({ok:false}) : window.__oldFetch(...args)")
