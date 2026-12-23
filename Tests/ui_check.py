@@ -240,6 +240,19 @@ async def flows(page):
         await page.click('#mapLink button')
         await check('map link saved', "itemBy('p-garden').related.includes('i-type')")
         await page.evaluate("itemBy('p-garden').related = []; save()")
+    # Universal search also includes tasks and waiting-on replies.
+    await page.evaluate("data.tasks.push({id:'search-task',title:'Search-only follow-up task',itemId:'p-site',status:'To do',priority:'Normal',due:'',createdAt:now(),updatedAt:now()}); query='Search-only follow-up task'; render()")
+    await check('universal search finds linked tasks', "!!document.querySelector('[data-task-edit=\\\"search-task\\\"]')")
+    await page.evaluate("data.tasks = data.tasks.filter(t => t.id !== 'search-task'); query=''; save()")
+    # JSON import requires a verified full backup before it changes the workspace.
+    await page.evaluate("window.confirm = () => true")
+    accepted = await page.evaluate("""async () => {
+      const incoming = structuredClone(data);
+      const ok = await window.atlasImportData(JSON.stringify(incoming));
+      return {ok, message: document.querySelector('#toast')?.textContent || '', hasSession: !!window.ATLAS_SESSION};
+    }""")
+    if not accepted['ok']:
+        problems.append('flow failed: verified backup before successful import: ' + repr(accepted))
     await page.evaluate("go('home')")
     await page.wait_for_timeout(300)
     return problems
@@ -260,6 +273,8 @@ async def run(out, chrome):
                     page = await browser.new_page(viewport={'width': 1440, 'height': 900}, color_scheme=scheme)
                     page.on('pageerror', lambda e: problems.append(f'page error: {e}'))
                     page.on('console', lambda m: problems.append(f'console {m.type}: {m.text}') if m.type == 'error' else None)
+                    page.on('response', lambda response: problems.append(f'http error {response.status}: {response.url}') if response.status >= 400 else None)
+
                     await page.goto(url)
                     await page.wait_for_timeout(500)
                     pages = await page.evaluate("typeof PAGE_IDS !== 'undefined' ? PAGE_IDS : NAV.map(n => n[0])")
@@ -277,6 +292,15 @@ async def run(out, chrome):
             stop(proc)
         with sqlite3.connect(home / 'atlas.sqlite3') as db:
             saved = json.loads(db.execute('SELECT payload FROM workspace WHERE id=1').fetchone()[0])
+        # A successful browser-driven JSON import must leave a complete backup on disk.
+        backups = list((home / 'backups').glob('atlas-complete-*.zip'))
+        if not backups:
+            problems.append('import did not create its required complete backup')
+        else:
+            import zipfile
+            with zipfile.ZipFile(backups[-1]) as archive:
+                if archive.testzip() is not None or 'atlas.sqlite3' not in archive.namelist():
+                    problems.append('import backup archive is corrupt')
     lost = missing(json.loads(SAMPLE.read_text(encoding='utf-8')), saved)
     problems += [f'lost or changed after save: {p}' for p in lost]
     return pages, problems
