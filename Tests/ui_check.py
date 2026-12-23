@@ -43,6 +43,28 @@ async def flows(page):
         if not await page.evaluate(js):
             problems.append(f'flow failed: {name}')
 
+    # Task dashboard, per-project tasks, due dates, board view and template checklist.
+    await page.evaluate("go('tasks')")
+    await check('task page loads with no legacy data', "Array.isArray(data.tasks) && !!document.querySelector('[data-task-new]')")
+    await page.click('[data-task-new]')
+    await page.fill('#editor input[name=taskTitle]', 'Example follow up')
+    await page.select_option('#editor select[name=taskProject]', 'p-site')
+    await page.select_option('#editor select[name=taskPriority]', 'High')
+    await page.fill('#editor input[name=taskDue]', '2026-12-29')
+    await page.click('#editor button[type=submit]')
+    await check('task created and linked', "data.tasks.length===1 && data.tasks[0].itemId==='p-site' && data.tasks[0].due==='2026-12-29'")
+    await page.evaluate("go('tasks')")
+    await page.click('[data-task-view=Board]')
+    await check('board groups tasks', "taskView==='Board' && document.querySelectorAll('.task-column').length===3")
+    await page.select_option('[data-task-status]', 'In progress')
+    await check('task status changes', "data.tasks[0].status === 'In progress'")
+    await page.evaluate("showItem('p-site')")
+    await check('project shows linked tasks', "document.querySelector('[data-task-edit]')!==null")
+    await page.evaluate("window.confirm = () => true; applyTaskTemplate('p-site','research')")
+    await check('template adds only project tasks', "data.tasks.length===6 && data.tasks.every(t=>t.itemId==='p-site')")
+    await page.evaluate("data.tasks=[]; save()")
+    await page.evaluate("go('home')")
+    await check('home task summary renders', "document.querySelector('[aria-label=\\\"Upcoming tasks\\\"]') !== null")
     # A project can be renamed inline without opening an editor.
     await page.evaluate("showItem('p-site')")
     await page.fill('input.project-title-edit', 'Personal website updated')
