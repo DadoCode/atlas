@@ -1021,6 +1021,13 @@ document.addEventListener('click', e => {
     document.getElementById('moveUndoBar')?.setAttribute('hidden', '');
   }
 });
+document.addEventListener('keydown', e => {
+  if (!lastMove || !(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'z') return;
+  const target=e.target;
+  if (target?.matches?.('input,textarea,[contenteditable="true"]')) return;
+  e.preventDefault();
+  document.getElementById('undoSpaceMove')?.click();
+});
 const spaceChoice = (item, label = 'Move to space') => '<select data-space-move="' + esc(item.id) + '" aria-label="' + esc(label + ': ' + item.title) + '">' + REGIONS.map(r => '<option value="' + esc(r.id) + '" ' + (r.id === item.region ? 'selected' : '') + '>' + esc(r.name) + '</option>').join('') + '</select>';
 function renderSpaces() {
   const areas = REGIONS.map(r => {
