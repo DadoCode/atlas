@@ -1665,15 +1665,19 @@ function renderSearch() {
   const q = query.toLowerCase().trim(), match = (...v) => v.join(' ').toLowerCase().includes(q),
     items = data.items.filter(i => match(i.title, i.description, i.next, regionOf(i).name, i.status, ...i.links, ...(i.mailRefs||[]).map(m=>m.subject), ...(i.attachments||[]).map(a=>a.name))),
     notes = data.notes.filter(n => match(n.title, n.body, itemBy(n.itemId)?.title || '')),
+    tasks = data.tasks.filter(t => match(t.title, t.due, t.priority, t.status, itemBy(t.itemId)?.title || '')),
+    followups = data.checkups.filter(c => match(c.what, c.who, c.tag, itemBy(c.itemId)?.title || '')),
     papers = stickies().filter(n => match(n.title, n.body, ...n.tasks.map(t => t.text))),
     events = data.events.filter(e => match(e.title, e.body, e.kind, e.date)),
     books = data.library.filter(b => match(b.title, b.author, b.category, b.body, b.status)),
     shows = data.media.filter(m => match(m.title, m.category, m.body, m.status)),
     bookmarks = data.bookmarks.filter(b => match(b.title, b.category, b.body, b.url)),
-    total = items.length + notes.length + papers.length + events.length + books.length + shows.length + bookmarks.length;
+    total = items.length + notes.length + tasks.length + followups.length + papers.length + events.length + books.length + shows.length + bookmarks.length;
   $('#page').innerHTML = head('Results for “' + esc(query.trim()) + '”', total + ' matches across your workspace', '<button data-clear-search>Clear search</button>')
     + (items.length ? '<h2>Projects & interests</h2><div class="cards">' + items.map(itemCard).join('') + '</div>' : '')
     + (notes.length ? '<h2>Notes</h2><div class="notegrid">' + notes.map(noteCard).join('') + '</div>' : '')
+    + (tasks.length ? '<h2>Tasks</h2><div class="task-list">' + tasks.sort(taskSort).map(taskRow).join('') + '</div>' : '')
+    + (followups.length ? '<h2>Follow-ups</h2><div class="extra-list">' + followups.map(c => '<div class="extra-row"><div><strong>' + esc(c.what) + '</strong><p class="tiny muted">' + esc([c.who,c.tag].filter(Boolean).join(' · ')) + '</p></div><button data-check-edit="' + esc(c.id) + '">Open</button></div>').join('') + '</div>' : '')
     + (books.length ? '<h2>Books</h2><div class="extra-list">' + books.map(b => '<div class="extra-row"><div><strong>' + esc(b.title) + '</strong><p class="muted tiny">' + esc(b.author || '') + ' · ' + esc(b.category || '') + '</p></div><button data-extra-edit="library:' + esc(b.id) + '">Open</button></div>').join('') + '</div>' : '')
     + (shows.length ? '<h2>TV & media</h2><div class="extra-list">' + shows.map(m => '<div class="extra-row"><div><strong>' + esc(m.title) + '</strong><p class="muted tiny">' + esc(m.category || '') + ' · ' + esc(m.status) + '</p></div><button data-media-edit="' + esc(m.id) + '">Open</button></div>').join('') + '</div>' : '')
     + (bookmarks.length ? '<h2>Bookmarks</h2><div class="extra-list">' + bookmarks.map(b => '<div class="extra-row"><div><strong>' + esc(b.title) + '</strong><p class="muted tiny">' + esc(b.url || '') + '</p></div><button data-extra-edit="bookmarks:' + esc(b.id) + '">Open</button></div>').join('') + '</div>' : '')
