@@ -6,10 +6,24 @@ on:
     branches: [main]
   workflow_dispatch:
 
+concurrency:
+  group: atlas-feature-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
 jobs:
+  local-integrations:
+    runs-on: macos-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test private attachments and read-only local email bridge
+        timeout-minutes: 3
+        run: |
+          python3 -u -m unittest discover -s Tests -p 'test_attachments.py' -v
+          python3 -u -m unittest discover -s Tests -p 'test_mail_bridge.py' -v
   privacy:
     runs-on: macos-latest
     timeout-minutes: 5
