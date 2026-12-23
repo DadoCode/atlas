@@ -43,6 +43,12 @@ async def flows(page):
         if not await page.evaluate(js):
             problems.append(f'flow failed: {name}')
 
+    # A project can be renamed inline without opening an editor.
+    await page.evaluate("showItem('p-site')")
+    await page.fill('input.project-title-edit', 'Personal website updated')
+    await check('inline project rename saves', "itemBy('p-site').title === 'Personal website updated'")
+    await page.fill('input.project-title-edit', 'Personal website')
+    await page.evaluate("go('home')")
     # Opening a project and going back.
     await page.evaluate("showItem('p-site')")
     await check('project page opens', "page === 'detail' && !!document.querySelector('.project-title')")
