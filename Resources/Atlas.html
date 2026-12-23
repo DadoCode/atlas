@@ -765,6 +765,39 @@ let mailTab = 0;
 /* Local calendar merges task due dates, follow-up dates, and dated updates.
    No calendar account or subscription required. */
 let calendarMonth = today().slice(0,7);
+let calendarRemoteMonth = '', calendarRemoteEvents = [], calendarRemoteError = '';
+async function loadExternalCalendar() {
+  const status=$('#calendarConnection');if(status)status.textContent='Loading connected calendars…';
+  const month=calendarMonth;
+  try {
+    const config=await atlasMailRequest('status');
+    if (!config.connected) throw Error('Connect Gmail/Outlook through Mailspring in the Mail section first.');
+    const calendars=mailValue(await atlasMailRequest('read','POST',{tool:'list_calendars',args:{}}));
+    const list=Array.isArray(calendars)?calendars:Array.isArray(calendars?.calendars)?calendars.calendars:[];
+    if (!list.length) throw Error('No calendars are available from the connected mail client.');
+    const [year,number]=month.split('-').map(Number);
+    const end=new Date(year,number,1).toISOString().slice(0,10);
+    const collected=[];
+    for (const cal of list.slice(0,12)) {
+      if (!cal.id) continue;
+      const raw=mailValue(await atlasMailRequest('read','POST',{tool:'list_events',args:{calendarId:cal.id,start:month+'-01',end}}));
+      const events=Array.isArray(raw)?raw:Array.isArray(raw?.events)?raw.events:[];
+      for (const e of events.slice(0,500)) {
+        const start=String(e.start||e.startDate||e.date||'').slice(0,10);
+        if(!/^\d{4}-\d{2}-\d{2}$/.test(start) || !start.startsWith(month))continue;
+        collected.push({date:start,title:String(e.title||e.summary||'Untitled event').slice(0,250),kind:'External',id:String(e.id||''),calendar:String(cal.name||'Calendar')});
+      }
+    }
+    if(calendarMonth!==month)return;
+    calendarRemoteEvents=collected;calendarRemoteMonth=month;calendarRemoteError='';
+    renderCalendar();
+  } catch(e) {
+    if(calendarMonth!==month)return;
+    calendarRemoteError=e.message;calendarRemoteMonth='';
+    if($('#calendarConnection'))$('#calendarConnection').textContent=e.message;
+  }
+}
+
 function calendarEntries(){
   const result=[];
   for(const t of data.tasks){
@@ -779,6 +812,7 @@ function calendarEntries(){
     if(/^\d{4}-\d{2}-\d{2}$/.test(e.date))
       result.push({date:e.date,title:e.title,kind:e.kind||'Update',id:e.id,itemId:e.itemId,done:false});
   }
+  if (calendarRemoteMonth===calendarMonth) result.push(...calendarRemoteEvents);
   return result.sort((a,b)=>a.date.localeCompare(b.date)||a.title.localeCompare(b.title));
 }
 function renderCalendar(){
@@ -793,17 +827,18 @@ function renderCalendar(){
     if(day<1)return '<div class="cal-cell cal-blank" aria-hidden="true"></div>';
     const iso=calendarMonth+'-'+String(day).padStart(2,'0'),things=byDay.get(iso)||[];
     return '<div class="cal-cell '+(iso===today()?'cal-today':'')+'"><div class="cal-day">'+day+'</div>'
-      +things.slice(0,4).map(e=>'<button class="cal-event '+(e.done?'cal-done':'')+'" '+(e.kind==='Task'?'data-task-edit="'+esc(e.id)+'"':e.kind==='Follow-up'?'data-check-edit="'+esc(e.id)+'"':'data-event-edit="'+esc(e.id)+'"')+' title="'+esc(e.kind+' · '+e.title)+'">'+esc(e.title)+'</button>').join('')
+      +things.slice(0,4).map(e=>'<button class="cal-event '+(e.done?'cal-done':'')+'" '+(e.kind==='Task'?'data-task-edit="'+esc(e.id)+'"':e.kind==='Follow-up'?'data-check-edit="'+esc(e.id)+'"':e.kind==='External'?'data-calendar-external="'+esc(e.title)+'"':'data-event-edit="'+esc(e.id)+'"')+' title="'+esc(e.kind+' · '+e.title)+'">'+esc(e.title)+'</button>').join('')
       +(things.length>4?'<span class="tiny muted">+'+(things.length-4)+' more</span>':'')+'</div>';
   }).join('');
   const heading=new Date(year,month-1,1).toLocaleDateString('en-GB',{month:'long',year:'numeric'});
   const upcoming=entries.filter(e=>e.date>=today()&&!e.done).slice(0,12);
   $('#page').innerHTML=head('Calendar','Deadlines, follow-ups and dated updates in one local view.','<button data-task-new="">+ Task</button>')
     +'<div class="row cal-tools"><button data-calendar-prev aria-label="Previous month">←</button><h2>'+esc(heading)+'</h2><button data-calendar-next aria-label="Next month">→</button><button data-calendar-today>Today</button></div>'
+    +'<div class="row" style="margin:8px 0"><button data-calendar-load>Load connected calendars</button><span id="calendarConnection" class="tiny muted">'+(calendarRemoteMonth===calendarMonth?calendarRemoteEvents.length+' events loaded for this month. Not stored in Atlas.':esc(calendarRemoteError||'Optional: read Google/Outlook calendars through Mailspring.'))+'</span></div>'
     +'<div class="cal-grid">'+['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=>'<div class="cal-weekday">'+d+'</div>').join('')+cells+'</div>'
     +'<section class="panel" style="margin-top:20px"><h3>Upcoming dates</h3>'
     +(upcoming.map(e=>'<div class="extra-row"><div><strong>'+esc(e.title)+'</strong><p class="tiny muted">'+esc(e.date)+' · '+esc(e.kind)+(itemBy(e.itemId)?' · '+esc(itemBy(e.itemId).title):'')+'</p></div>'
-      +(e.kind==='Task'?'<button data-task-edit="'+esc(e.id)+'">Edit</button>':e.kind==='Follow-up'?'<button data-check-edit="'+esc(e.id)+'">Open</button>':'<button data-event-edit="'+esc(e.id)+'">Open</button>')+'</div>').join('')||'<p class="muted">No upcoming dates recorded yet.</p>')+'</section>';
+      +(e.kind==='Task'?'<button data-task-edit="'+esc(e.id)+'">Edit</button>':e.kind==='Follow-up'?'<button data-check-edit="'+esc(e.id)+'">Open</button>':e.kind==='External'?'<span class="tiny muted">'+esc(e.calendar||'External calendar')+'</span>':'<button data-event-edit="'+esc(e.id)+'">Open</button>')+'</div>').join('')||'<p class="muted">No upcoming dates recorded yet.</p>')+'</section>';
 }
 function shiftCalendar(delta) {
   const [y,m]=calendarMonth.split('-').map(Number),d=new Date(y,m-1+delta,1);
@@ -2016,6 +2051,8 @@ $('#content').addEventListener('click', e => {
   if (paper && el.tagName === 'BUTTON' && (d.paperColor || 'paperAdd' in d || 'paperRemove' in d || 'paperDelete' in d)) return stickyButton(el, paper);
   if (el.tagName === 'A') e.preventDefault();
   if (d.nav) go(d.nav);
+  else if ('calendarLoad' in d) loadExternalCalendar();
+  else if (d.calendarExternal) toast('External event: '+d.calendarExternal);
   else if ('calendarPrev' in d) shiftCalendar(-1);
   else if ('calendarNext' in d) shiftCalendar(1);
   else if ('calendarToday' in d) {calendarMonth=today().slice(0,7);renderCalendar();}
