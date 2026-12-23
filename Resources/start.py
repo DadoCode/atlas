@@ -1,7 +1,8 @@
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from pathlib import Path
 import json, secrets, webbrowser, os, sqlite3, datetime, argparse, fcntl, sys, shutil
-from urllib.parse import urlsplit, parse_qs
+from urllib.parse import urlsplit, parse_qs, unquote
+import re, mimetypes
 root=Path(__file__).resolve().parent
 parser=argparse.ArgumentParser();parser.add_argument('--no-browser',action='store_true');parser.add_argument('--port',type=int,default=8765);args=parser.parse_args()
 os.umask(0o077)
@@ -40,6 +41,7 @@ if wallpaper_source.is_file() and not wallpaper_backup.exists():
  os.chmod(wallpaper_backup,0o600)
 token=secrets.token_urlsafe(32)
 wallpaper=home/'wallpaper.bin'
+attachments_dir=home/'attachments';attachments_dir.mkdir(mode=0o700,exist_ok=True)
 def valid_wallpaper(content, mime):
  return ((mime=='image/png' and content.startswith(b'\x89PNG\r\n\x1a\n')) or
          (mime=='image/jpeg' and content.startswith(b'\xff\xd8\xff')) or
@@ -169,8 +171,21 @@ class Handler(BaseHTTPRequestHandler):
   n=int(self.headers.get('Content-Length','0'))
   if not 0<n<=limit: raise ValueError('Invalid request size')
   return json.loads(self.rfile.read(n))
+ def attachment_file(self,identifier):
+  if not re.fullmatch(r'[a-f0-9]{32}',identifier): return None
+  matches=list(attachments_dir.glob(identifier+'-*'))
+  return matches[0] if len(matches)==1 and matches[0].is_file() and not matches[0].is_symlink() else None
  def do_GET(self):
   parsed=urlsplit(self.path)
+  if parsed.path.startswith('/attachment/'):
+   if not self.authorise(): self.send_error(403);return
+   found=self.attachment_file(parsed.path.split('/')[-1])
+   if not found: self.send_error(404);return
+   data=found.read_bytes()
+   self.send_response(200);self.send_header('Content-Type','application/octet-stream')
+   self.send_header('Content-Length',str(len(data)))
+   self.send_header('Cache-Control','no-store');self.send_header('X-Content-Type-Options','nosniff')
+   self.end_headers();self.wfile.write(data);return
   if parsed.path=='/mail/status':
    if not self.authorise(): self.send_error(403);return
    conf=load_config(home)
@@ -204,12 +219,34 @@ class Handler(BaseHTTPRequestHandler):
   except (ValueError,OSError): self.send_error(400);return
   self.send_response(204);self.end_headers()
  def do_DELETE(self):
+  if self.path.startswith('/attachment/'):
+   if not self.authorise(): self.send_error(403);return
+   found=self.attachment_file(self.path.split('/')[-1])
+   if not found: self.send_error(404);return
+   found.unlink();self.send_response(204);self.end_headers();return
   if self.path=='/mail/config' and self.authorise():
    config_path(home).unlink(missing_ok=True);self.send_response(204);self.end_headers();return
   if self.path!='/wallpaper' or not self.authorise(): self.send_error(403);return
   wallpaper.unlink(missing_ok=True)
   self.send_response(204);self.end_headers()
  def do_POST(self):
+  if self.path=='/attachment':
+   if not self.authorise(): self.send_error(403);return
+   try:
+    n=int(self.headers.get('Content-Length','0'))
+    if not 0<n<=15_000_000: raise ValueError('File must be under 15 MB.')
+    raw_name=unquote(self.headers.get('X-Atlas-Filename',''))
+    raw_name=raw_name.replace('\\','/').split('/')[-1]
+    clean=re.sub(r'[^a-zA-Z0-9._ -]','_',raw_name).strip(' .')[:130]
+    if not clean or clean.startswith('.'): raise ValueError('Invalid filename.')
+    identifier=secrets.token_hex(16)
+    dest=attachments_dir/(identifier+'-'+clean)
+    with dest.open('xb') as stream:
+     os.fchmod(stream.fileno(),0o600)
+     stream.write(self.rfile.read(n))
+    return self.json_response({'id':identifier,'name':clean,'size':n,'createdAt':datetime.datetime.now(datetime.timezone.utc).isoformat()})
+   except (ValueError,OSError,UnicodeError) as exc:
+    self.send_response(400);self.end_headers();return
   if self.path.startswith('/mail/'):
    if not self.authorise(): self.send_error(403);return
    try:

@@ -400,6 +400,7 @@ function validate(d) {
     i.description = String(i.description || '');
     i.next = String(i.next || '');
     i.archived = !!i.archived;
+    i.attachments = Array.isArray(i.attachments) ? i.attachments.filter(a => a && /^[0-9a-f]{32}$/.test(a.id) && typeof a.name === 'string') : [];
     i.links = Array.isArray(i.links) ? i.links.filter(x => typeof x === 'string') : [];
     i.related = Array.isArray(i.related) ? i.related.filter(x => typeof x === 'string') : [];
     i.createdAt = String(i.createdAt || today());
@@ -1104,7 +1105,7 @@ function renderDetail() {
     + `<div class="project-columns"><div class="project-body"><section class="project-section"><div class="row between section-head"><h2>Context & overview</h2><button class="quiet" data-edit="${esc(i.id)}">Edit</button></div><textarea class="inline-body" data-inline-item="${esc(i.id)}" data-field="description" placeholder="What's this about? Why does it matter? Where are we now? Add useful background here…" aria-label="Project context">${esc(i.description)}</textarea></section>`
     + `<section class="project-section"><div class="row between section-head"><h2>Notes <span class="muted tiny">${notes.length}</span></h2><button class="primary" data-note-new="${esc(i.id)}">+ New note</button></div>${notes.map(n => `<div class="project-note"><div class="row between"><input class="inline-title" data-inline-note="${esc(n.id)}" data-field="title" aria-label="Note title" value="${esc(n.title)}"><button class="quiet" data-note-edit="${esc(n.id)}" aria-label="Edit note">⋯</button></div><textarea class="inline-body" data-inline-note="${esc(n.id)}" data-field="body" aria-label="Note body">${esc(n.body)}</textarea><div class="tiny muted" style="margin-top:8px">${esc(String(n.updatedAt || n.createdAt || '').slice(0, 10))}</div></div>`).join('') || '<div class="empty">No notes yet. Use this space for research, rough thoughts and plans.</div>'}</section>`
     + `<section class="project-section"><div class="row between section-head"><h2>Decisions & updates</h2><button data-event-new="${esc(i.id)}">+ Add update</button></div>${events.map(e => `<div class="project-note"><div class="tiny muted">${esc(e.date)} · ${esc(e.kind)}</div><div class="row between"><h3>${esc(e.title)}</h3><button class="quiet" data-event-edit="${esc(e.id)}">Edit</button></div><p class="project-text">${esc(e.body)}</p></div>`).join('') || '<div class="empty">No updates recorded.</div>'}</section></div>`
-    + `<aside class="project-meta"><div class="stack"><h3>Next direction</h3><textarea class="inline-body" data-inline-item="${esc(i.id)}" data-field="next" placeholder="What comes next?" aria-label="Next direction">${esc(i.next)}</textarea><button class="quiet" data-edit="${esc(i.id)}">Edit next direction</button></div><div class="stack"><div class="row between"><h3>Resources & chats</h3><button class="quiet tiny" data-edit="${esc(i.id)}">Edit</button></div><div class="linkslist">${i.links.map((url, index) => `<div class="resource-entry">${extLink(new URL(safeLink(url) || 'https://invalid.local/').hostname || url, url)}<button type="button" class="quiet" data-resource-remove="${esc(i.id)}" data-resource-index="${index}" aria-label="Remove link">×</button></div>`).join('') || '<span class="tiny muted">No links yet.</span>'}</div><form class="resource-add" data-resource-form="${esc(i.id)}"><input type="url" name="url" placeholder="Paste URL to save" aria-label="Add resource link" required><button type="submit">Add link</button></form></div><div class="stack"><h3>Connected entries</h3><div class="linkslist">${related.map(x => `<button data-open="${esc(x.id)}">↗ ${esc(x.title)}</button>`).join('') + extraLinked.map(x => `<button data-locate="${esc(x.target.id)}">↗ ${esc(x.target.title)}${x.label ? ' · '+esc(x.label) : ''}</button>`).join('') || '<span class="tiny muted">No connections yet</span>'}</div><button class="quiet" data-locate="${esc(i.id)}">Manage connections on map</button></div></aside></div></div>`;
+    + `<aside class="project-meta"><div class="stack"><h3>Next direction</h3><textarea class="inline-body" data-inline-item="${esc(i.id)}" data-field="next" placeholder="What comes next?" aria-label="Next direction">${esc(i.next)}</textarea><button class="quiet" data-edit="${esc(i.id)}">Edit next direction</button></div><div class="stack"><div class="row between"><h3>Resources & chats</h3><button class="quiet tiny" data-edit="${esc(i.id)}">Edit</button></div><div class="linkslist">${i.links.map((url, index) => `<div class="resource-entry">${extLink(new URL(safeLink(url) || 'https://invalid.local/').hostname || url, url)}<button type="button" class="quiet" data-resource-remove="${esc(i.id)}" data-resource-index="${index}" aria-label="Remove link">×</button></div>`).join('') || '<span class="tiny muted">No links yet.</span>'}</div><form class="resource-add" data-resource-form="${esc(i.id)}"><input type="url" name="url" placeholder="Paste URL to save" aria-label="Add resource link" required><button type="submit">Add link</button></form></div><div class="stack"><h3>Files</h3><p class="tiny muted">Stored privately on this Mac, not uploaded to GitHub. Up to 15 MB per file.</p><input type="file" data-attachment-file="${esc(i.id)}" aria-label="Attach a file to project"><div class="linkslist">${(i.attachments || []).map(a => `<div class="resource-entry"><button data-attachment-open="${esc(a.id)}" aria-label="Open ${esc(a.name)}">${esc(a.name)}</button><button class="quiet" data-attachment-delete="${esc(a.id)}" data-attachment-item="${esc(i.id)}" aria-label="Remove ${esc(a.name)}">×</button></div>`).join('') || '<span class="tiny muted">No files attached yet.</span>'}</div></div><div class="stack"><h3>Connected entries</h3><div class="linkslist">${related.map(x => `<button data-open="${esc(x.id)}">↗ ${esc(x.title)}</button>`).join('') + extraLinked.map(x => `<button data-locate="${esc(x.target.id)}">↗ ${esc(x.target.title)}${x.label ? ' · '+esc(x.label) : ''}</button>`).join('') || '<span class="tiny muted">No connections yet</span>'}</div><button class="quiet" data-locate="${esc(i.id)}">Manage connections on map</button></div></aside></div></div>`;
 }
 
 /* A quiet landing zone for uncategorised material. All changes are explicit. */
@@ -1799,6 +1800,25 @@ $('#content').addEventListener('click', e => {
   }
   else if (d.locate) { selected = d.locate; const rec = mapRecord(selected); if (rec) mapKinds.add(rec.kind); go('map'); }
   else if (d.open) showItem(d.open);
+  else if (d.attachmentOpen) {
+    if (!/^[0-9a-f]{32}$/.test(d.attachmentOpen)) return;
+    if (window.webkit?.messageHandlers?.atlasOpenAttachment) {
+      window.webkit.messageHandlers.atlasOpenAttachment.postMessage(d.attachmentOpen);
+    } else {
+      fetch('/attachment/'+d.attachmentOpen,{headers:{'X-Atlas-Session':window.ATLAS_SESSION}})
+        .then(r=>{if(!r.ok)throw Error('File unavailable');return r.blob()})
+        .then(blob=>{const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='attachment';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000)})
+        .catch(e=>toast(e.message));
+    }
+  }
+  else if (d.attachmentDelete) {
+    if (!confirm('Permanently remove this attached file?')) return;
+    const i=itemBy(d.attachmentItem);
+    if (!i || !i.attachments.some(a=>a.id===d.attachmentDelete)) return;
+    fetch('/attachment/'+d.attachmentDelete,{method:'DELETE',headers:{'X-Atlas-Session':window.ATLAS_SESSION}})
+      .then(r=>{if(!r.ok)throw Error('File could not be removed');i.attachments=i.attachments.filter(a=>a.id!==d.attachmentDelete);save()})
+      .catch(e=>toast(e.message));
+  }
   else if ('mailRecent' in d) {
     const target=$('#mailResults'); if (target) target.textContent='Loading…';
     atlasMailRequest('read','POST',{tool:'list_threads',args:{}}).then(renderMailResult).catch(e=>{if(target)target.textContent=e.message});
@@ -1920,6 +1940,16 @@ $('#content').addEventListener('submit', e => {
 });
 $('#content').addEventListener('change', e => {
   const el = e.target, d = el.dataset;
+  if (d.attachmentFile) {
+    const i=itemBy(d.attachmentFile), file=el.files?.[0];
+    if (!i || !file) return;
+    if (file.size>15000000) return toast('Please use a file under 15 MB.');
+    fetch('/attachment',{method:'POST',headers:{'X-Atlas-Session':window.ATLAS_SESSION,'X-Atlas-Filename':encodeURIComponent(file.name),'Content-Type':'application/octet-stream'},body:file})
+      .then(r=>{if(!r.ok)throw Error('Could not attach file');return r.json()})
+      .then(a=>{i.attachments=i.attachments || [];i.attachments.push(a);i.updatedAt=now();save();toast('File attached.')})
+      .catch(e=>toast(e.message));
+    return;
+  }
   if (d.spaceMove) { moveToSpace(d.spaceMove, el.value); return; }
   if (d.noteProject) { const n = data.notes.find(x => x.id === d.noteProject); if (n) { n.itemId = el.value; n.updatedAt = now(); save(); toast('Note moved.'); } return; }
   if (d.inboxNote) { const n = data.notes.find(x => x.id === d.inboxNote); if (n && itemBy(el.value)) { n.itemId = el.value; n.updatedAt = now(); save(); toast('Note organised.'); } return; }
