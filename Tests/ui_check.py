@@ -285,6 +285,10 @@ async def run(out, chrome):
                     page.on('pageerror', lambda e: problems.append(f'page error: {e}'))
                     page.on('console', lambda m: problems.append(f'console {m.type}: {m.text}') if m.type == 'error' else None)
                     page.on('response', lambda response: problems.append(f'http error {response.status}: {response.url}') if response.status >= 400 else None)
+                    # Record the JS/CSS initiator of unexpected local resource requests.
+                    cdp = await page.context.new_cdp_session(page)
+                    await cdp.send('Network.enable')
+                    cdp.on('Network.requestWillBeSent', lambda event: problems.append('unexpected /null request initiator: ' + repr(event.get('initiator', {}))[:900]) if event.get('request', {}).get('url', '').endswith('/null') else None)
                     await page.goto(url)
                     await page.wait_for_timeout(500)
                     pages = await page.evaluate("typeof PAGE_IDS !== 'undefined' ? PAGE_IDS : NAV.map(n => n[0])")
