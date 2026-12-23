@@ -1845,45 +1845,47 @@ window.atlasExportFinished = saved => {
   toast(saved ? 'Workspace saved to the selected file.' : 'Export cancelled or could not be saved.');
 };
 window.atlasImportData = async text => {
+  const old = data, oldSelected = selected, oldReadFailed = readFailed;
+  let changed = false;
   try {
     const next = validate(JSON.parse(text));
-    if (!confirm(`Replace local workspace with ${next.items.length} entries and ${next.notes.length} notes? Keep a backup of your current data.`)) return false;
-    const old = data;
-    data = next;
-    readFailed = false;
-    storageOK = true;
-    selected = data.items[0]?.id || '';
-    data.updatedAt = now();
-    const saved = await persist(true);
-    if (!saved) {
-      data = old;
-      render();
-      toast('Import could not be saved. Previous data is still available.');
-      return false;
+    // validate also expands the set of visible spaces; restore it on cancellation/failure.
+    const promptText = 'Replace your local workspace with ' + next.items.length + ' entries and ' + next.notes.length
+      + ' notes? Atlas will first save a complete backup automatically.';
+    if (!confirm(promptText)) {validate(old);return false;}
+    // Finish any earlier edits before snapshotting the SQLite database.
+    if (!(await persist(true))) throw Error('Your current workspace could not be saved. Nothing was imported.');
+    if (window.ATLAS_SESSION) {
+      const response = await fetch('/backup/create',{method:'POST',headers:{'X-Atlas-Session':window.ATLAS_SESSION}});
+      if (!response.ok) throw Error('Automatic backup failed. Import stopped to protect your current data.');
+      const backup = await response.json();
+      if (!backup.file) throw Error('Backup not verified. Import stopped.');
+    } else {
+      throw Error('Automatic backup requires Atlas Desktop. Use the desktop app to import safely.');
     }
+    data = next; changed = true; readFailed = false;
+    selected = next.items[0]?.id || '';
+    data.updatedAt = now();
+    if (!(await persist(true))) throw Error('Import could not be written. Your previous data remains backed up.');
     render();
-    toast('Workspace imported and saved.');
+    toast('Imported and saved. Your previous workspace was backed up automatically.');
     return true;
   } catch (err) {
-    toast('Import failed: ' + err.message);
+    if (changed) data = old;
+    readFailed = oldReadFailed;
+    selected = oldSelected;
+    validate(old);
+    render();
+    toast('Import stopped: ' + err.message);
     return false;
   }
 };
 async function importJSON(e) {
   const file = e.target.files[0];
   if (!file) return;
-  try {
-    const d = validate(JSON.parse(await file.text()));
-    if (confirm(`Replace local workspace with ${d.items.length} places and ${d.notes.length} notes? Export a backup first if needed.`)) {
-      data = d;
-      readFailed = false;
-      storageOK = true;
-      selected = data.items[0]?.id || '';
-      save();
-      toast('Workspace imported.');
-    }
-  } catch (err) { toast('Import failed: ' + err.message); }
-  e.target.value = '';
+  try { await window.atlasImportData(await file.text()); }
+  catch (err) { toast('Import failed: ' + err.message); }
+  finally {e.target.value = '';}
 }
 async function gh(path) {
   if (!/^\/users\/[A-Za-z0-9-]+\/repos\?/.test(path)) throw Error('Read-only repository listing only');
