@@ -3,6 +3,7 @@ from pathlib import Path
 import json, secrets, webbrowser, os, sqlite3, datetime, argparse, fcntl, sys, shutil
 from urllib.parse import urlsplit, parse_qs, unquote
 import re, mimetypes
+import zipfile, tempfile, shutil
 root=Path(__file__).resolve().parent
 parser=argparse.ArgumentParser();parser.add_argument('--no-browser',action='store_true');parser.add_argument('--port',type=int,default=8765);args=parser.parse_args()
 os.umask(0o077)
@@ -42,6 +43,37 @@ if wallpaper_source.is_file() and not wallpaper_backup.exists():
 token=secrets.token_urlsafe(32)
 wallpaper=home/'wallpaper.bin'
 attachments_dir=home/'attachments';attachments_dir.mkdir(mode=0o700,exist_ok=True)
+def create_complete_backup():
+ # Copy live SQLite transactionally; never zip a live DB file.
+ destination=home/'backups'
+ destination.mkdir(mode=0o700,exist_ok=True)
+ stamp=datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%d-%H%M%S')
+ final=destination/('atlas-complete-'+stamp+'-'+secrets.token_hex(3)+'.zip')
+ with tempfile.TemporaryDirectory(prefix='atlas-snapshot-',dir=home) as temporary:
+  snapshot=Path(temporary)/'atlas.sqlite3'
+  with sqlite3.connect(snapshot) as dest:
+   conn.backup(dest)
+   if dest.execute('PRAGMA integrity_check').fetchone()[0]!='ok': raise OSError('Database integrity check failed')
+  with final.open('xb') as output:
+   os.fchmod(output.fileno(),0o600)
+   with zipfile.ZipFile(output,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=6) as archive:
+    archive.write(snapshot,'atlas.sqlite3')
+    if wallpaper.is_file() and not wallpaper.is_symlink(): archive.write(wallpaper,'wallpaper.bin')
+    count=0
+    for attached in attachments_dir.iterdir():
+     if not attached.is_file() or attached.is_symlink(): continue
+     count+=1
+     if count>10000: raise OSError('Too many attachments')
+     archive.write(attached,'attachments/'+attached.name)
+ try:
+  with zipfile.ZipFile(final) as test:
+   bad=test.testzip()
+   if bad: raise OSError('Backup verification failed')
+ except Exception:
+  final.unlink(missing_ok=True)
+  raise
+ return {'file':final.name,'size':final.stat().st_size,'path':str(final)}
+
 def valid_wallpaper(content, mime):
  return ((mime=='image/png' and content.startswith(b'\x89PNG\r\n\x1a\n')) or
          (mime=='image/jpeg' and content.startswith(b'\xff\xd8\xff')) or
@@ -235,6 +267,11 @@ class Handler(BaseHTTPRequestHandler):
   wallpaper.unlink(missing_ok=True)
   self.send_response(204);self.end_headers()
  def do_POST(self):
+  if self.path=='/backup/create':
+   if not self.authorise(): self.send_error(403);return
+   try: return self.json_response(create_complete_backup())
+   except (OSError,zipfile.BadZipFile,sqlite3.Error):
+    self.send_error(500,'Backup could not be created');return
   if self.path=='/attachment':
    if not self.authorise(): self.send_error(403);return
    try:

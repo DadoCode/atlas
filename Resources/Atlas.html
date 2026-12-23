@@ -1605,8 +1605,22 @@ function renderAppearance() {
   $('#removeWallpaper').onclick = () => storeWallpaper(null);
 }
 
+async function createBackup() {
+  const button=$('#completeBackup');
+  if(button){button.disabled=true;button.textContent='Creating backup…';}
+  try {
+    const response=await fetch('/backup/create',{method:'POST',headers:{'X-Atlas-Session':window.ATLAS_SESSION}});
+    if(!response.ok)throw Error('Could not create backup.');
+    const result=await response.json();
+    toast('Complete backup verified: '+result.file);
+    const el=$('#backupInfo');
+    if(el)el.textContent='Saved: '+result.path+' ('+Math.ceil(result.size/1024)+' KB). Includes your database, local files and wallpaper.';
+    if(window.webkit?.messageHandlers?.atlasRevealBackups)window.webkit.messageHandlers.atlasRevealBackups.postMessage('show');
+  }catch(e){toast(e.message);}
+  finally{if(button){button.disabled=false;button.textContent='Create complete backup';}}
+}
 function renderSync() {
-  $('#page').innerHTML = head('Local data', 'Your workspace never syncs to GitHub.') + `<div class="panel stack"><h2>Backups</h2><p>Export or restore your local workspace. The desktop launcher saves to a local SQLite database automatically.</p><div class="row"><button id="exportData">Export JSON</button><button id="importData">Import JSON</button><input type="file" id="fileInput" accept=".json" hidden></div><button id="copyPrompt">Copy local update instructions</button></div><div class="panel stack"><h2>GitHub — read only</h2><input id="ghUser" placeholder="GitHub username" aria-label="GitHub username" value="${esc(data.settings.githubUser || '')}"><button id="repoSync">Read public repositories</button><div id="repoStatus"></div></div>`;
+  $('#page').innerHTML = head('Local data', 'Your workspace never syncs to GitHub.') + `<div class="panel stack"><h2>Backups</h2><p>Export or restore your local workspace. The desktop launcher saves to a local SQLite database automatically.</p><div class="row"><button id="completeBackup">Create complete backup</button><button id="exportData">Export JSON</button><button id="importData">Import JSON</button><input type="file" id="fileInput" accept=".json" hidden></div><p id="backupInfo" class="tiny muted">Complete backups include attached documents and the database. JSON exports include records only, not attached file contents. Backups stay on this Mac.</p><button id="showBackups">Show backups in Finder</button><button id="copyPrompt">Copy local update instructions</button></div><div class="panel stack"><h2>GitHub — read only</h2><input id="ghUser" placeholder="GitHub username" aria-label="GitHub username" value="${esc(data.settings.githubUser || '')}"><button id="repoSync">Read public repositories</button><div id="repoStatus"></div></div>`;
   $('#fileInput').onchange = importJSON;
 }
 
@@ -2119,6 +2133,11 @@ $('#content').addEventListener('click', e => {
     updateMapTransform();
   }
   else if (el.id === 'editDirection') editDirection();
+  else if (el.id === 'completeBackup') createBackup();
+  else if (el.id === 'showBackups') {
+    if(window.webkit?.messageHandlers?.atlasRevealBackups)window.webkit.messageHandlers.atlasRevealBackups.postMessage('show');
+    else toast('Backups are saved in ~/.atlas/backups on your Mac.');
+  }
   else if (el.id === 'exportData') downloadJSON();
   else if (el.id === 'importData') {
     if (window.webkit?.messageHandlers?.atlasImport) window.webkit.messageHandlers.atlasImport.postMessage('open');
