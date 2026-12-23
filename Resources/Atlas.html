@@ -1169,8 +1169,8 @@ async function atlasMailRequest(path, method='GET', body=null) {
 function mailValue(result) {
   const content=result?.structuredContent ?? result?.content ?? result;
   if (Array.isArray(content)) {
-    const text=content.filter(x=>x?.type==='text' && typeof x.text==='string').map(x=>x.text).join('\n');
-    if (text) {try{return JSON.parse(text)}catch{return text}}
+    const blocks=content.filter(x=>x?.type==='text' && typeof x.text==='string').map(x=>x.text);
+    if (blocks.length) {try{return JSON.parse(blocks[0])}catch{return blocks.join('\n').slice(0,12000)}}
   }
   return content;
 }
@@ -1821,7 +1821,7 @@ $('#content').addEventListener('click', e => {
   }
   else if ('mailRecent' in d) {
     const target=$('#mailResults'); if (target) target.textContent='Loading…';
-    atlasMailRequest('read','POST',{tool:'list_threads',args:{}}).then(renderMailResult).catch(e=>{if(target)target.textContent=e.message});
+    atlasMailRequest('read','POST',{tool:'search_mail',args:{query:'in:inbox'}}).then(renderMailResult).catch(e=>{if(target)target.textContent=e.message});
   }
   else if (d.mailThread) {
     const target=$('#mailResults'); if (target) target.textContent='Loading thread…';
