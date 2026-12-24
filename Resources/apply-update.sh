@@ -66,7 +66,7 @@ fi
 record_state "checking signed archive"
 ROOT="$(/usr/bin/mktemp -d "${TMPDIR:-/tmp/}atlas-apply.XXXXXXXX")"
 cleanup() { rm -rf "$ROOT"; }
-trap cleanup EXIT
+trap 'result=$?; cleanup; on_exit "$result"' EXIT
 mkdir -p "$ROOT/unpacked" "$ROOT/build"
 
 # Reject archive paths outside the four expected application source/resources.
