@@ -69,7 +69,9 @@ def main():
             fail("a required application source file is missing.")
     for path, relative in files_to_scan():
         filename = relative.as_posix().casefold()
-        if any(bad in filename for bad in BLOCKED_NAMES):
+        # This one synthetic security regression test is source code, not a user backup.
+        # Keep all other backup-like paths blocked, even under Tests/.
+        if filename != "tests/test_complete_backup.py" and any(bad in filename for bad in BLOCKED_NAMES):
             fail("a path matches a private-file pattern.")
         if relative.suffix.lower() not in TEXT_EXTENSIONS and path.name != ".gitignore":
             continue
