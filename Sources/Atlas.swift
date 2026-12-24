@@ -361,8 +361,8 @@ final class AtlasApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKU
         let root = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".atlas/updates", isDirectory: true)
         let statusURL = root.appendingPathComponent("last-update-status.txt")
         let logURL = root.appendingPathComponent("last-update.log")
-        let status = (try? String(contentsOf: statusURL, encoding: .utf8))
-            ?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "No update has run yet."
+        let status = ((try? String(contentsOf: statusURL, encoding: .utf8))?
+            .trimmingCharacters(in: .whitespacesAndNewlines)) ?? "No update has run yet."
         let log = (try? String(contentsOf: logURL, encoding: .utf8)) ?? ""
         let tail = log.split(separator: "\n", omittingEmptySubsequences: false).suffix(9).joined(separator: "\n")
         let message = status + (tail.isEmpty ? "" : "\n\nLatest update log:\n" + tail)
