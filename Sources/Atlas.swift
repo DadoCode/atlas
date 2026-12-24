@@ -41,6 +41,9 @@ final class AtlasApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKU
         let check = NSMenuItem(title: "Check for Updates…", action: #selector(checkForUpdatesFromMenu(_:)), keyEquivalent: "u")
         check.target = self
         appMenu.addItem(check)
+        let status = NSMenuItem(title: "Last Update Status…", action: #selector(showLastUpdateStatus(_:)), keyEquivalent: "")
+        status.target = self
+        appMenu.addItem(status)
         appMenu.addItem(.separator())
         appMenu.addItem(NSMenuItem(title: "Quit Atlas", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
         appItem.submenu = appMenu
@@ -339,6 +342,18 @@ final class AtlasApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKU
         alert.runModal()
     }
 
+    @objc private func showLastUpdateStatus(_ sender: Any?) {
+        let root = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".atlas/updates", isDirectory: true)
+        let statusURL = root.appendingPathComponent("last-update-status.txt")
+        let logURL = root.appendingPathComponent("last-update.log")
+        let status = (try? String(contentsOf: statusURL, encoding: .utf8))
+            ?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "No update has run yet."
+        let log = (try? String(contentsOf: logURL, encoding: .utf8)) ?? ""
+        let tail = log.split(separator: "\n", omittingEmptySubsequences: false).suffix(9).joined(separator: "\n")
+        let message = status + (tail.isEmpty ? "" : "\n\nLatest update log:\n" + tail)
+        showUpdateMessage("Atlas update status", String(message.prefix(1500)))
+    }
+
     @objc private func checkForUpdatesFromMenu(_ sender: Any?) {
         checkForUpdates(manual: true)
     }
@@ -414,9 +429,20 @@ final class AtlasApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKU
         guard !isInstallingUpdate else { return }
         let alert = NSAlert()
         alert.messageText = "Atlas \(release.tag_name) is available"
-        let notes = release.body?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let preview = notes.isEmpty ? "A new software version is ready." : String(notes.prefix(400))
-        alert.informativeText = preview + "\n\nThe update must be signed by the Atlas release key. Your private data remains in ~/.atlas."
+        // GitHub's generated notes contain long PR URLs, which make NSAlert enormous.
+        // Keep the dialog readable and show the full notes on the GitHub release page.
+        let notes = release.body ?? ""
+        let headlines = notes.components(separatedBy: .newlines)
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { $0.hasPrefix("* ") || $0.hasPrefix("- ") }
+            .prefix(4)
+            .map { line -> String in
+                let noAuthor = line.components(separatedBy: " by @").first ?? line
+                let withoutLink = noAuthor.components(separatedBy: "http").first ?? noAuthor
+                return String(withoutLink.prefix(90))
+            }
+        let preview = headlines.isEmpty ? "A new software version is ready." : headlines.joined(separator: "\n")
+        alert.informativeText = preview + "\n\nAtlas will close while the update installs, then reopen. Your workspace remains in ~/.atlas."
         alert.addButton(withTitle: "Update & Restart")
         alert.addButton(withTitle: "Later")
         guard alert.runModal() == .alertFirstButtonReturn else { return }
