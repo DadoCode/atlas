@@ -65,9 +65,10 @@ PLIST
 
 cp "$ROOT/Resources/Atlas.html" "$ROOT/Resources/start.py" \
    "$ROOT/Resources/Atlas.icns" "$ROOT/Resources/apply-update.sh" \
+   "$ROOT/Resources/apply-prebuilt-update.sh" \
    "$BUILD/Atlas.app/Contents/Resources/"
 printf '%s\n' "$PYTHON" > "$BUILD/Atlas.app/Contents/Resources/python-path.txt"
-chmod 700 "$BUILD/Atlas.app/Contents/Resources/apply-update.sh"
+chmod 700 "$BUILD/Atlas.app/Contents/Resources/apply-update.sh" "$BUILD/Atlas.app/Contents/Resources/apply-prebuilt-update.sh"
 
 echo "Building Atlas $VERSION from local source…"
 /usr/bin/nice -n 15 /usr/bin/xcrun swiftc -Onone "$ROOT/Sources/Atlas.swift" -framework Cocoa -framework WebKit \
@@ -91,4 +92,4 @@ fi
 echo "Atlas $VERSION installed. Your personal database was not modified."
 echo "Your private data remains: $DATA"
 echo 'Future public software releases: Atlas > Check for Updates…'
-/usr/bin/open "$APP"
+if [[ "${ATLAS_NO_LAUNCH:-}" != "1" ]]; then /usr/bin/open "$APP"; fi
