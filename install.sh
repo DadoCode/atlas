@@ -70,7 +70,7 @@ printf '%s\n' "$PYTHON" > "$BUILD/Atlas.app/Contents/Resources/python-path.txt"
 chmod 700 "$BUILD/Atlas.app/Contents/Resources/apply-update.sh"
 
 echo "Building Atlas $VERSION from local source…"
-/usr/bin/xcrun swiftc -O "$ROOT/Sources/Atlas.swift" -framework Cocoa -framework WebKit \
+/usr/bin/nice -n 15 /usr/bin/xcrun swiftc -Onone "$ROOT/Sources/Atlas.swift" -framework Cocoa -framework WebKit \
   -o "$BUILD/Atlas.app/Contents/MacOS/Atlas"
 chmod 755 "$BUILD/Atlas.app/Contents/MacOS/Atlas"
 /usr/bin/codesign --force --deep --sign - "$BUILD/Atlas.app"
