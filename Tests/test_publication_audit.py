@@ -44,6 +44,26 @@ class PublicationAuditTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertNotIn(sentinel, result.stdout + result.stderr)
 
+    def test_synthetic_backup_regression_is_allowed_but_other_backup_files_are_blocked(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "Tests").mkdir()
+            (root / "Tests" / "audit_publication.py").write_bytes(AUDIT.read_bytes())
+            for file in REQUIRED:
+                path = root / file
+                path.parent.mkdir(exist_ok=True)
+                path.write_text("window.ATLAS_LOCAL_DATA" if path.name == "Atlas.html" else "dummy", encoding="utf-8")
+            env = {k: v for k, v in os.environ.items() if k != "ATLAS_PRIVATE_TERMS"}
+            env["ATLAS_PRIVATE_TERMS"] = "synthetic-private-sentinel"
+            (root / "Tests" / "test_complete_backup.py").write_text("def test_dummy(): pass")
+            cmd = [sys.executable, str(root / "Tests" / "audit_publication.py")]
+            safe = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=10)
+            self.assertEqual(safe.returncode, 0, safe.stdout + safe.stderr)
+            (root / "Tests" / "real-backup.py").write_text("dummy")
+            blocked = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=10)
+            self.assertNotEqual(blocked.returncode, 0)
+            self.assertIn("private-file pattern", blocked.stdout + blocked.stderr)
+
     def test_empty_secret_refuses_release(self):
         result, _ = self.run_audit(private_terms="")
         self.assertNotEqual(result.returncode, 0)
