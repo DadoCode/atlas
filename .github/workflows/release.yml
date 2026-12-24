@@ -4,7 +4,9 @@ name: Publish signed Atlas software update
 on:
   push:
     branches: [main]
-    paths: [VERSION]
+    paths:
+      - VERSION
+      - Tests/audit_publication.py
   workflow_dispatch:
 
 permissions:
