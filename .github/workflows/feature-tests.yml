@@ -14,6 +14,20 @@ permissions:
   contents: read
 
 jobs:
+  prebuilt-package:
+    runs-on: macos-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test updater rejection and build distributable app
+        run: |
+          bash -n Resources/apply-prebuilt-update.sh
+          python3 -m unittest discover -s Tests -p 'test_prebuilt_update.py' -v
+          ATLAS_NO_LAUNCH=1 bash install.sh
+          mkdir -p /tmp/atlas-dist
+          (cd "$HOME/Applications" && zip -q -X -r /tmp/atlas-dist/atlas-app.zip Atlas.app)
+          python3 Tests/verify_prebuilt_package.py /tmp/atlas-dist/atlas-app.zip
+          /usr/bin/codesign --verify --deep --strict "$HOME/Applications/Atlas.app"
   local-integrations:
     runs-on: macos-latest
     timeout-minutes: 5
@@ -72,12 +86,7 @@ jobs:
           python3 -m unittest discover -s Tests -p 'test_publication_audit.py' -v
           python3 -m py_compile Resources/start.py
           bash -n Resources/apply-update.sh
+          bash -n Resources/apply-prebuilt-update.sh
           bash -n install.sh
-          xcrun swiftc -O Sources/Atlas.swift -framework Cocoa -framework WebKit -o /tmp/atlas-dev-smoke
-          xcrun swiftc -O Sources/SignRelease.swift -o /tmp/atlas-sign-dev-smoke
-      - name: Dry-run signed-update source archive manifest (no publish)
-        run: |
-          zip -q -X /tmp/atlas-rc-update.zip Sources/Atlas.swift Resources/Atlas.html Resources/start.py Resources/Atlas.icns
-          unzip -Z -1 /tmp/atlas-rc-update.zip | sort > /tmp/atlas-actual-manifest
-          printf '%s\n' Resources/Atlas.html Resources/Atlas.icns Resources/start.py Sources/Atlas.swift | sort > /tmp/atlas-expected-manifest
-          diff -u /tmp/atlas-expected-manifest /tmp/atlas-actual-manifest
+          xcrun swiftc -Onone Sources/Atlas.swift -framework Cocoa -framework WebKit -o /tmp/atlas-dev-smoke
+          xcrun swiftc -Onone Sources/SignRelease.swift -o /tmp/atlas-sign-dev-smoke

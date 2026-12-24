@@ -41,6 +41,9 @@ final class AtlasApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKU
         let check = NSMenuItem(title: "Check for Updates…", action: #selector(checkForUpdatesFromMenu(_:)), keyEquivalent: "u")
         check.target = self
         appMenu.addItem(check)
+        let status = NSMenuItem(title: "Last Update Status…", action: #selector(showLastUpdateStatus(_:)), keyEquivalent: "")
+        status.target = self
+        appMenu.addItem(status)
         appMenu.addItem(.separator())
         appMenu.addItem(NSMenuItem(title: "Quit Atlas", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
         appItem.submenu = appMenu
@@ -179,12 +182,26 @@ final class AtlasApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKU
         }
     }
 
+    private func availablePython() -> String? {
+        // A downloaded ready-built app cannot contain the build machine's Python path.
+        // Prefer the existing user's interpreter, then inspect common local Python 3 paths.
+        var candidates: [String] = []
+        if let pathFile = Bundle.main.url(forResource: "python-path", withExtension: "txt"),
+           let stored = try? String(contentsOf: pathFile, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines) {
+            candidates.append(stored)
+        }
+        candidates += [
+            "/opt/homebrew/bin/python3",
+            "/usr/local/bin/python3",
+            "/Library/Frameworks/Python.framework/Versions/Current/bin/python3",
+            "/usr/bin/python3"
+        ]
+        return candidates.first(where: { !$0.isEmpty && FileManager.default.isExecutableFile(atPath: $0) })
+    }
+
     private func startLocalServer() {
         guard let script = Bundle.main.url(forResource: "start", withExtension: "py"),
-              let pythonPathFile = Bundle.main.url(forResource: "python-path", withExtension: "txt"),
-              let pythonPath = try? String(contentsOf: pythonPathFile, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines),
-              !pythonPath.isEmpty,
-              FileManager.default.isExecutableFile(atPath: pythonPath)
+              let pythonPath = availablePython()
         else {
             showError("Python 3 could not be found. Re-run the Atlas installer after installing Python 3.")
             return
@@ -279,7 +296,8 @@ final class AtlasApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKU
     // No workspace content, identifiers, or credentials are included in these requests.
     private let lastUpdateCheckPreference = "atlas.lastUpdateCheck"
     private let defaultUpdateRepository = "DadoCode/atlas"
-    private let assetFilename = "atlas-update.zip"
+    // Full signed Mac app bundles install without compiling Swift on the user’s laptop.
+    private let assetFilename = "atlas-app.zip"
     // This Ed25519 key is built into Atlas. The corresponding PRIVATE key is stored
     // only in the protected GitHub Actions signing secret, never in this repository.
     private let signingPublicKeyBase64 = "Gm1dgbLf6E108QV8a0VGHdvIUPAUL42+Gd8bSRh5GjM="
@@ -339,6 +357,18 @@ final class AtlasApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKU
         alert.runModal()
     }
 
+    @objc private func showLastUpdateStatus(_ sender: Any?) {
+        let root = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".atlas/updates", isDirectory: true)
+        let statusURL = root.appendingPathComponent("last-update-status.txt")
+        let logURL = root.appendingPathComponent("last-update.log")
+        let status = ((try? String(contentsOf: statusURL, encoding: .utf8))?
+            .trimmingCharacters(in: .whitespacesAndNewlines)) ?? "No update has run yet."
+        let log = (try? String(contentsOf: logURL, encoding: .utf8)) ?? ""
+        let tail = log.split(separator: "\n", omittingEmptySubsequences: false).suffix(9).joined(separator: "\n")
+        let message = status + (tail.isEmpty ? "" : "\n\nLatest update log:\n" + tail)
+        showUpdateMessage("Atlas update status", String(message.prefix(1500)))
+    }
+
     @objc private func checkForUpdatesFromMenu(_ sender: Any?) {
         checkForUpdates(manual: true)
     }
@@ -396,12 +426,12 @@ final class AtlasApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKU
                     return
                 }
                 guard let asset = release.assets.first(where: { $0.name == self.assetFilename }),
-                      let signatureAsset = release.assets.first(where: { $0.name == "atlas-update.zip.sig" }),
-                      asset.size > 0, asset.size <= 25_000_000,
+                      let signatureAsset = release.assets.first(where: { $0.name == self.assetFilename + ".sig" }),
+                      asset.size > 0, asset.size <= 120_000_000,
                       signatureAsset.size == 64,
                       let digest = asset.digest, digest.range(of: "^sha256:[a-fA-F0-9]{64}$", options: .regularExpression) != nil,
                       self.validAssetURL(asset, repo: repository, expectedName: self.assetFilename),
-                      self.validAssetURL(signatureAsset, repo: repository, expectedName: "atlas-update.zip.sig") else {
+                      self.validAssetURL(signatureAsset, repo: repository, expectedName: self.assetFilename + ".sig") else {
                     if manual { self.showUpdateMessage("Update not installable", "The release is missing its required signed archive or SHA-256 digest. Atlas has not changed anything.") }
                     return
                 }
@@ -414,9 +444,20 @@ final class AtlasApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKU
         guard !isInstallingUpdate else { return }
         let alert = NSAlert()
         alert.messageText = "Atlas \(release.tag_name) is available"
-        let notes = release.body?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let preview = notes.isEmpty ? "A new software version is ready." : String(notes.prefix(400))
-        alert.informativeText = preview + "\n\nThe update must be signed by the Atlas release key. Your private data remains in ~/.atlas."
+        // GitHub's generated notes contain long PR URLs, which make NSAlert enormous.
+        // Keep the dialog readable and show the full notes on the GitHub release page.
+        let notes = release.body ?? ""
+        let headlines = notes.components(separatedBy: .newlines)
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { $0.hasPrefix("* ") || $0.hasPrefix("- ") }
+            .prefix(4)
+            .map { line -> String in
+                let noAuthor = line.components(separatedBy: " by @").first ?? line
+                let withoutLink = noAuthor.components(separatedBy: "http").first ?? noAuthor
+                return String(withoutLink.prefix(90))
+            }
+        let preview = headlines.isEmpty ? "A new software version is ready." : headlines.joined(separator: "\n")
+        alert.informativeText = preview + "\n\nAtlas will close while the update installs, then reopen. Your workspace remains in ~/.atlas."
         alert.addButton(withTitle: "Update & Restart")
         alert.addButton(withTitle: "Later")
         guard alert.runModal() == .alertFirstButtonReturn else { return }
@@ -454,7 +495,7 @@ final class AtlasApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKU
             }
             do {
                 let bytes = try Data(contentsOf: temporaryURL)
-                guard bytes.count <= 25_000_000 && bytes.count == asset.size else { throw NSError(domain: "AtlasUpdate", code: 1, userInfo: [NSLocalizedDescriptionKey: "Unexpected archive size."]) }
+                guard bytes.count <= 120_000_000 && bytes.count == asset.size else { throw NSError(domain: "AtlasUpdate", code: 1, userInfo: [NSLocalizedDescriptionKey: "Unexpected archive size."]) }
                 let hash = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
                 guard hash == expectedDigest else { throw NSError(domain: "AtlasUpdate", code: 2, userInfo: [NSLocalizedDescriptionKey: "SHA-256 mismatch."]) }
                 var sigRequest = URLRequest(url: signatureAsset.browser_download_url)
@@ -475,7 +516,7 @@ final class AtlasApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKU
                         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("atlas-update-\(UUID().uuidString)", isDirectory: true)
                         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path)
-                        let destination = folder.appendingPathComponent("atlas-update.zip")
+                        let destination = folder.appendingPathComponent("atlas-app.zip")
                         try bytes.write(to: destination, options: .atomic)
                         self.finishUpdateDownload(destination, error: nil)
                     } catch { self.finishUpdateDownload(nil, error: error.localizedDescription) }
@@ -485,13 +526,13 @@ final class AtlasApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKU
     }
 
     private func launchUpdateInstaller(_ updateZip: URL, newVersion: String) {
-        guard let resourceScript = Bundle.main.url(forResource: "apply-update", withExtension: "sh"),
+        guard let resourceScript = Bundle.main.url(forResource: "apply-prebuilt-update", withExtension: "sh"),
               let numbers = versionNumbers(newVersion) else {
-            showUpdateMessage("Update helper is missing", "Reinstall Atlas 0.3 or later. No data has been changed.")
+            showUpdateMessage("Update helper is missing", "This Atlas installation needs the signed app updater. No data has been changed.")
             return
         }
         do {
-            let helper = updateZip.deletingLastPathComponent().appendingPathComponent("apply-update.sh")
+            let helper = updateZip.deletingLastPathComponent().appendingPathComponent("apply-prebuilt-update.sh")
             try FileManager.default.copyItem(at: resourceScript, to: helper)
             let process = Process()
             process.executableURL = URL(fileURLWithPath: "/bin/bash")
